@@ -31,9 +31,15 @@ const THEMES = [
   ['drago', '🐉 Drago', '#1a0808', '#f2d8d8'],
   ['ghiaccio', '❄️ Ghiaccio', '#080e1a', '#d8eaf8'],
   ['avvento', '🕯️ Avvento', '#160f24', '#e6dcf8'],
+  ['scuro', '🌑 Scuro', '#000000', '#f2f2f2'],
 ];
 function setTheme(theme) {
   state.theme = theme;
+  // Un tema predefinito azzera i colori personalizzati.
+  for (const v of ['--bg', '--card', '--text', '--chord']) {
+    document.documentElement.style.removeProperty(v);
+  }
+  localStorage.removeItem('canti_custom_colors');
   localStorage.setItem('canti_theme', theme);
   document.documentElement.dataset.theme = theme;
   document.querySelectorAll('.theme-swatch').forEach((el) =>
@@ -48,6 +54,34 @@ swatches.querySelectorAll('.theme-swatch').forEach((el) =>
 document.querySelector('#settings-open').addEventListener('click', () =>
   document.querySelector('#settings').showModal());
 setTheme(state.theme);
+// Colori personalizzati: fondo, testo, accordi.
+const customColors = JSON.parse(
+  localStorage.getItem('canti_custom_colors') ?? '{}');
+function applyCustomColors() {
+  const root = document.documentElement.style;
+  if (customColors.bg) { root.setProperty('--bg', customColors.bg);
+    root.setProperty('--card', customColors.bg); }
+  if (customColors.text) root.setProperty('--text', customColors.text);
+  if (customColors.chord) root.setProperty('--chord', customColors.chord);
+  for (const [id, key] of [['#color-bg', 'bg'], ['#color-text', 'text'],
+                           ['#color-chord', 'chord']]) {
+    const input = document.querySelector(id);
+    if (input && customColors[key]) input.value = customColors[key];
+  }
+}
+for (const [id, key] of [['#color-bg', 'bg'], ['#color-text', 'text'],
+                         ['#color-chord', 'chord']]) {
+  document.querySelector(id)?.addEventListener('input', (e) => {
+    customColors[key] = e.target.value;
+    localStorage.setItem('canti_custom_colors', JSON.stringify(customColors));
+    applyCustomColors();
+  });
+}
+document.querySelector('#color-reset')?.addEventListener('click', () => {
+  for (const k of Object.keys(customColors)) delete customColors[k];
+  setTheme(state.theme);
+});
+applyCustomColors();
 const setFontGlobal = (delta) => {
   state.fontScale = Math.max(.8, Math.min(2, state.fontScale + delta));
   localStorage.setItem('canti_font', String(state.fontScale));
@@ -169,14 +203,11 @@ function renderSong(song) {
       <div class="page-track"><div id="page-fill"></div></div>
       <button type="button" class="btn btn-mini" id="page-next-btn">›</button>
       <button type="button" class="btn btn-mini" id="fit-page" aria-label="Massimizza nella pagina">⛶</button>
-      <button type="button" class="btn btn-mini" id="settings-open-song" aria-label="Impostazioni">⚙️</button>
     </div>`;
   const on = (id, fn) => view.querySelector(id).addEventListener('click', fn);
   on('#back', () => { state.songId = null; state.page = 0; render(); });
   on('#down', () => { state.transpose -= 1; render(); });
   on('#up', () => { state.transpose += 1; render(); });
-  on('#settings-open-song', () =>
-    document.querySelector('#settings').showModal());
   on('#fit-page', () => fitToPage());
   setupPager();
   setupPinch();
@@ -280,7 +311,7 @@ function render() {
 }
 
 document.querySelector('#credits').textContent =
-  'Libro dei Canti v1.6.2 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
+  'Libro dei Canti v1.7.0 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
   + 'Canti tradizionali e di pubblico dominio; armonizzazioni per chitarra.';
 setNotation(state.notation);
 if ('serviceWorker' in navigator) {
