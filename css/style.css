@@ -134,3 +134,21 @@ body.song-open .btn { padding: 5px 10px; font-size: .9rem; white-space: nowrap; 
 body.song-open .key-display { min-width: 0; font-size: 1rem; white-space: nowrap; }
 .song-body.full { min-height: calc(100dvh - 150px); padding: 12px 10px;
   font-size: calc(var(--fs, 1) * clamp(1rem, 4.6vw, 1.4rem)); }
+
+/* Solo pagine: la pagina occupa tutto, barra minima in basso */
+body.song-open { overflow: hidden; }
+body.song-open main { padding: 0; }
+.pager { height: calc(100dvh - 52px); border: 0; border-radius: 0; }
+.song-body.paged { height: 100%; min-height: 0; padding: 14px 18px;
+  font-size: calc(var(--fs, 1) * clamp(1rem, 4.6vw, 1.4rem)); }
+.song-title { font-size: 1.2rem; margin: 0; color: var(--accent); }
+.song-meta { font-size: .8rem; margin: 2px 0 10px; }
+.page-bar { height: 52px; margin: 0; padding: 6px 8px; background: var(--bg);
+  border-top: 1px solid var(--border); }
+.btn-mini { padding: 5px 11px !important; font-size: 1rem !important; }
+.key-mini { font-weight: 700; color: var(--accent); min-width: 34px;
+  text-align: center; }
+@media print { body.song-open { overflow: visible; }
+  .pager { height: auto; overflow: visible; }
+  .song-body.paged { height: auto; column-width: auto !important;
+    transform: none !important; } .page-bar { display: none; } }

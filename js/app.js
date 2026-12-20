@@ -8,7 +8,7 @@ const view = document.querySelector('#view');
 const state = {
   notation: localStorage.getItem('canti_notation') ?? 'it',
   query: '', category: 'all', songId: null, transpose: 0, fontScale: Number(localStorage.getItem('canti_font') ?? 1) || 1,
-  theme: localStorage.getItem('canti_theme') ?? 'pergamena',
+  theme: localStorage.getItem('canti_theme') ?? 'pergamena', page: 0,
 };
 
 const esc = (v) => String(v ?? '')
@@ -48,6 +48,17 @@ swatches.querySelectorAll('.theme-swatch').forEach((el) =>
 document.querySelector('#settings-open').addEventListener('click', () =>
   document.querySelector('#settings').showModal());
 setTheme(state.theme);
+const setFontGlobal = (delta) => {
+  state.fontScale = Math.max(.8, Math.min(2, state.fontScale + delta));
+  localStorage.setItem('canti_font', String(state.fontScale));
+  render();
+};
+document.querySelector('#font-down').addEventListener('click', () => setFontGlobal(-.1));
+document.querySelector('#font-up').addEventListener('click', () => setFontGlobal(.1));
+document.querySelector('#reset-key').addEventListener('click', () => {
+  state.transpose = 0; render();
+});
+document.querySelector('#print-song').addEventListener('click', () => window.print());
 
 function renderList() {
   document.body.classList.remove('song-open');
@@ -132,39 +143,88 @@ function renderSong(song) {
     }
     return renderLine(line, state.transpose, targetPc);
   }).join('');
+  // Solo pagine, come un ePub: barra minima in basso, tutto il resto
+  // è la pagina del canto. Comandi secondari nella rotella.
   view.innerHTML = `
-    <button type="button" class="btn btn-mini no-print" id="back">← Indice</button>
-    <h2>${esc(song.title)}</h2>
-    <p class="muted">${esc(song.category)} · ${esc(song.author)} ·
-      tonalità originale ${esc(keyName(originalPc, minor, state.notation))}</p>
-    <div class="controls no-print">
-      <button type="button" class="btn" id="down" aria-label="Abbassa di un semitono">−</button>
-      <span class="key-display">Tonalità: ${esc(keyName(targetPc, minor, state.notation))}</span>
-      <button type="button" class="btn" id="up" aria-label="Alza di un semitono">+</button>
-      <button type="button" class="btn" id="reset">Originale</button>
-      <button type="button" class="btn" id="font-down">A−</button>
-      <button type="button" class="btn" id="font-up">A+</button>
-      <button type="button" class="btn" id="print">🖨️ Stampa</button>
+    <div class="pager" id="pager">
+      <div class="song-body paged" id="song-body" style="--fs:${state.fontScale}">
+        <h2 class="song-title">${esc(song.title)}</h2>
+        <p class="muted song-meta">${esc(song.category)} · tonalità
+          ${esc(keyName(targetPc, minor, state.notation))}${capo
+            ? ` · 🎸 capo ${capo.capo}° in ${esc(keyName(capo.shape, false, state.notation))}` : ''}</p>
+        ${body}
+      </div>
+      <button type="button" class="tap-zone left" id="page-prev"
+              aria-label="Pagina precedente"></button>
+      <button type="button" class="tap-zone right" id="page-next"
+              aria-label="Pagina successiva"></button>
     </div>
-    ${capo ? `<p class="muted no-print">🎸 Capotasto: suona in
-      <b>${esc(keyName(capo.shape, false, state.notation))}</b> con capo al
-      ${capo.capo}° tasto.</p>` : ''}
-        <div class="song-body full" id="song-body" style="--fs:${state.fontScale}">${body}</div>`;
+    <div class="page-bar no-print">
+      <button type="button" class="btn btn-mini" id="back">←</button>
+      <button type="button" class="btn btn-mini" id="down" aria-label="Abbassa tonalità">−</button>
+      <span class="key-mini">${esc(keyName(targetPc, minor, state.notation))}</span>
+      <button type="button" class="btn btn-mini" id="up" aria-label="Alza tonalità">+</button>
+      <button type="button" class="btn btn-mini" id="page-prev-btn">‹</button>
+      <span id="page-label">1</span>
+      <div class="page-track"><div id="page-fill"></div></div>
+      <button type="button" class="btn btn-mini" id="page-next-btn">›</button>
+      <button type="button" class="btn btn-mini" id="settings-open-song" aria-label="Impostazioni">⚙️</button>
+    </div>`;
   const on = (id, fn) => view.querySelector(id).addEventListener('click', fn);
-  on('#back', () => { state.songId = null; render(); });
+  on('#back', () => { state.songId = null; state.page = 0; render(); });
   on('#down', () => { state.transpose -= 1; render(); });
   on('#up', () => { state.transpose += 1; render(); });
-  on('#reset', () => { state.transpose = 0; render(); });
-  const setFont = (delta) => {
-    state.fontScale = Math.max(.8, Math.min(2, state.fontScale + delta));
-    localStorage.setItem('canti_font', String(state.fontScale));
-    const el = view.querySelector('#song-body');
-    if (el) el.style.setProperty('--fs', state.fontScale);
-  };
-  on('#font-down', () => setFont(-.1));
-  on('#font-up', () => setFont(.1));
-  on('#print', () => window.print());
+  on('#settings-open-song', () =>
+    document.querySelector('#settings').showModal());
+  setupPager();
   setupPinch();
+}
+
+// Pagine ePub: impaginazione a colonne a tutta pagina, sfoglia con
+// tocco ai bordi, swipe o frecce. Nessuno scorrimento verticale.
+function setupPager() {
+  const pager = view.querySelector('#pager');
+  const bodyEl = view.querySelector('#song-body');
+  const label = view.querySelector('#page-label');
+  const fill = view.querySelector('#page-fill');
+  if (!pager || !bodyEl) return;
+  let pages = 1;
+  const measure = () => {
+    const width = pager.clientWidth;
+    if (!width) return;
+    bodyEl.style.columnWidth = `${width - 36}px`;
+    pages = Math.max(1, Math.round(bodyEl.scrollWidth / width));
+    state.page = Math.min(state.page, pages - 1);
+    bodyEl.style.transform = `translateX(${-state.page * width}px)`;
+    if (label) label.textContent = `${state.page + 1}/${pages}`;
+    if (fill) fill.style.width = `${((state.page + 1) / pages) * 100}%`;
+  };
+  const go = (delta) => {
+    state.page = Math.max(0, Math.min(pages - 1, state.page + delta));
+    measure();
+  };
+  if (!pager.dataset.wired) {
+    pager.dataset.wired = '1';
+    view.querySelector('#page-next').addEventListener('click', () => go(1));
+    view.querySelector('#page-prev').addEventListener('click', () => go(-1));
+    view.querySelector('#page-next-btn').addEventListener('click', () => go(1));
+    view.querySelector('#page-prev-btn').addEventListener('click', () => go(-1));
+    let swipeX = null; let swiped = false;
+    pager.addEventListener('pointerdown', (e) => { swipeX = e.clientX; swiped = false; });
+    pager.addEventListener('pointerup', (e) => {
+      if (swipeX === null) return;
+      const dx = e.clientX - swipeX;
+      if (Math.abs(dx) > 42) { swiped = true; go(dx < 0 ? 1 : -1); }
+      swipeX = null;
+    });
+    pager.addEventListener('click', (e) => {
+      if (swiped) { e.stopPropagation(); e.preventDefault(); swiped = false; }
+    }, true);
+    window.addEventListener('resize', () =>
+      requestAnimationFrame(() => requestAnimationFrame(measure)));
+  }
+  requestAnimationFrame(() => requestAnimationFrame(measure));
+  setTimeout(measure, 120);
 }
 
 // Pizzico a due dita sul canto: carattere più grande/piccolo con
@@ -183,7 +243,7 @@ function setupPinch() {
         state.fontScale + (d > dist ? .1 : -.1)));
       localStorage.setItem('canti_font', String(state.fontScale));
       dist = d;
-      el.style.setProperty('--fs', state.fontScale);
+      el.style.setProperty('--fs', state.fontScale); setupPager();
     } else if (dist === null) dist = d;
   }, { passive: false });
   el.addEventListener('touchend', () => { dist = null; });
@@ -195,7 +255,7 @@ function render() {
 }
 
 document.querySelector('#credits').textContent =
-  'Libro dei Canti v1.4.0 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
+  'Libro dei Canti v1.5.0 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
   + 'Canti tradizionali e di pubblico dominio; armonizzazioni per chitarra.';
 setNotation(state.notation);
 if ('serviceWorker' in navigator) {
