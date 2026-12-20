@@ -152,3 +152,6 @@ body.song-open main { padding: 0; }
   .pager { height: auto; overflow: visible; }
   .song-body.paged { height: auto; column-width: auto !important;
     transform: none !important; } .page-bar { display: none; } }
+.page-bar { gap: 6px; }
+.page-bar .btn-mini { padding: 5px 8px !important; }
+.page-track { min-width: 24px; }
