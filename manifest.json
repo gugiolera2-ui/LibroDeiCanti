@@ -1,0 +1,10 @@
+{
+  "name": "Libro dei Canti — accordi per chitarra",
+  "short_name": "Libro dei Canti",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#faf6ee",
+  "theme_color": "#3b2a1a",
+  "icons": [{ "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}
