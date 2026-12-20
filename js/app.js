@@ -322,10 +322,8 @@ function renderSong(song) {
       <button type="button" class="btn btn-mini" id="down" aria-label="Abbassa tonalità">−</button>
       <span class="key-mini">${esc(keyName(targetPc, minor, state.notation))}</span>
       <button type="button" class="btn btn-mini" id="up" aria-label="Alza tonalità">+</button>
-      <button type="button" class="btn btn-mini" id="page-prev-btn">‹</button>
       <span id="page-label">1</span>
       <div class="page-track"><div id="page-fill"></div></div>
-      <button type="button" class="btn btn-mini" id="page-next-btn">›</button>
       <button type="button" class="btn btn-mini" id="fav-song" title="Preferito">${favorites.has(song.id) ? '⭐' : '☆'}</button>
       <button type="button" class="btn btn-mini" id="edit-song" title="Modifica canto">✏️</button>
       <button type="button" class="btn btn-mini" id="fit-page" aria-label="Massimizza nella pagina">⛶</button>
@@ -389,8 +387,8 @@ function setupPager() {
     pager.dataset.wired = '1';
     view.querySelector('#page-next').addEventListener('click', () => go(1));
     view.querySelector('#page-prev').addEventListener('click', () => go(-1));
-    view.querySelector('#page-next-btn').addEventListener('click', () => go(1));
-    view.querySelector('#page-prev-btn').addEventListener('click', () => go(-1));
+    view.querySelector('#page-next-btn')?.addEventListener('click', () => go(1));
+    view.querySelector('#page-prev-btn')?.addEventListener('click', () => go(-1));
     let swipeX = null; let swiped = false;
     pager.addEventListener('pointerdown', (e) => { swipeX = e.clientX; swiped = false; });
     pager.addEventListener('pointerup', (e) => {
@@ -437,7 +435,7 @@ function render() {
 }
 
 document.querySelector('#credits').textContent =
-  'Libro dei Canti v1.10.1 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
+  'Libro dei Canti v1.10.2 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
   + 'Canti tradizionali e di pubblico dominio; armonizzazioni per chitarra.';
 setNotation(state.notation);
 if ('serviceWorker' in navigator) {

@@ -169,3 +169,5 @@ body.song-open main { padding: 0; }
 
 .page-bar .btn-mini { padding: 5px 6px !important; }
 .page-track { flex: 1 1 24px; min-width: 24px; }
+
+.chord { color: var(--chord, var(--accent)); font-weight: 700; }
