@@ -1,15 +1,18 @@
 // Libro dei Canti — testi con accordi, trasposizione e notazione IT/INT.
 import { SONGS } from './songs.js';
 import {
-  capoSuggestion, isMinorKey, keyName, keyPc, transposeChord,
-} from './chords.js';
+  capoSuggestion, isMinorKey, keyName, keyPc, transposeChord, parseChord } from './chords.js';
 
 const view = document.querySelector('#view');
 // Canti importati da pacchetti privati: vivono solo su questo telefono.
 let importedSongs = [];
 try { importedSongs = JSON.parse(localStorage.getItem('canti_imported') ?? '[]'); }
 catch { importedSongs = []; }
-const allSongs = () => [...SONGS, ...importedSongs];
+let songEdits = {};
+try { songEdits = JSON.parse(localStorage.getItem('canti_edits') ?? '{}'); }
+catch { songEdits = {}; }
+const allSongs = () => [...SONGS, ...importedSongs]
+  .map((s) => (songEdits[s.id] ? { ...s, ...songEdits[s.id] } : s));
 const state = {
   notation: localStorage.getItem('canti_notation') ?? 'it',
   query: '', category: 'all', songId: null, transpose: 0, fontScale: Number(localStorage.getItem('canti_font') ?? 1) || 1,
@@ -80,6 +83,66 @@ for (const [id, key] of [['#color-bg', 'bg'], ['#color-text', 'text'],
     customColors[key] = e.target.value;
     localStorage.setItem('canti_custom_colors', JSON.stringify(customColors));
     applyCustomColors();
+// --- Editor canti con validazione ---
+const editDialog = document.querySelector('#edit-dialog');
+function validateSong(title, key, body) {
+  const errors = [];
+  if (!title.trim()) errors.push('Titolo mancante.');
+  if (!body.trim()) errors.push('Testo vuoto.');
+  if (!parseChord(key)) errors.push(`Tonalità non riconosciuta: "${key}".`);
+  const open = (body.match(/\[/g) ?? []).length;
+  const close = (body.match(/\]/g) ?? []).length;
+  if (open !== close) errors.push(`Parentesi quadre sbilanciate: ${open} aperte, ${close} chiuse.`);
+  const unknown = new Set();
+  for (const m of body.matchAll(/\[([^\]]+)\]/g)) {
+    if (!parseChord(m[1])) unknown.add(m[1]);
+  }
+  if (unknown.size) errors.push('Accordi non riconosciuti: ' + [...unknown].join(', '));
+  return errors;
+}
+function openEditor() {
+  const song = allSongs().find((x) => x.id === state.songId);
+  if (!song) return;
+  document.querySelector('#edit-title').value = song.title;
+  document.querySelector('#edit-category').value = song.category;
+  document.querySelector('#edit-key').value = song.key;
+  document.querySelector('#edit-body').value = song.body;
+  document.querySelector('#edit-errors').textContent = '';
+  editDialog.showModal();
+}
+document.addEventListener('click', (e) => {
+  if (e.target.id === 'edit-song') openEditor();
+});
+document.querySelector('#edit-validate').addEventListener('click', () => {
+  const errors = validateSong(
+    document.querySelector('#edit-title').value,
+    document.querySelector('#edit-key').value,
+    document.querySelector('#edit-body').value);
+  document.querySelector('#edit-errors').textContent =
+    errors.length ? '⚠️ ' + errors.join(' ') : '✓ Tutto valido: accordi riconosciuti, parentesi bilanciate.';
+});
+document.querySelector('#edit-save').addEventListener('click', () => {
+  const title = document.querySelector('#edit-title').value;
+  const category = document.querySelector('#edit-category').value;
+  const key = document.querySelector('#edit-key').value;
+  const body = document.querySelector('#edit-body').value;
+  const errors = validateSong(title, key, body);
+  if (errors.length) {
+    document.querySelector('#edit-errors').textContent = '⚠️ ' + errors.join(' ');
+    return;
+  }
+  songEdits[state.songId] = { title, category, key, body };
+  localStorage.setItem('canti_edits', JSON.stringify(songEdits));
+  editDialog.close();
+  render();
+});
+document.querySelector('#edit-reset').addEventListener('click', () => {
+  delete songEdits[state.songId];
+  localStorage.setItem('canti_edits', JSON.stringify(songEdits));
+  editDialog.close();
+  render();
+});
+document.querySelector('#edit-close').addEventListener('click', () => editDialog.close());
 // Importa canzoniere privato (file JSON consegnato da Muse).
 document.querySelector('#import-pack')?.addEventListener('change', async (e) => {
   const file = e.target.files[0];
@@ -119,6 +182,66 @@ document.querySelector('#color-reset')?.addEventListener('click', () => {
   setTheme(state.theme);
 });
 applyCustomColors();
+// --- Editor canti con validazione ---
+const editDialog = document.querySelector('#edit-dialog');
+function validateSong(title, key, body) {
+  const errors = [];
+  if (!title.trim()) errors.push('Titolo mancante.');
+  if (!body.trim()) errors.push('Testo vuoto.');
+  if (!parseChord(key)) errors.push(`Tonalità non riconosciuta: "${key}".`);
+  const open = (body.match(/\[/g) ?? []).length;
+  const close = (body.match(/\]/g) ?? []).length;
+  if (open !== close) errors.push(`Parentesi quadre sbilanciate: ${open} aperte, ${close} chiuse.`);
+  const unknown = new Set();
+  for (const m of body.matchAll(/\[([^\]]+)\]/g)) {
+    if (!parseChord(m[1])) unknown.add(m[1]);
+  }
+  if (unknown.size) errors.push('Accordi non riconosciuti: ' + [...unknown].join(', '));
+  return errors;
+}
+function openEditor() {
+  const song = allSongs().find((x) => x.id === state.songId);
+  if (!song) return;
+  document.querySelector('#edit-title').value = song.title;
+  document.querySelector('#edit-category').value = song.category;
+  document.querySelector('#edit-key').value = song.key;
+  document.querySelector('#edit-body').value = song.body;
+  document.querySelector('#edit-errors').textContent = '';
+  editDialog.showModal();
+}
+document.addEventListener('click', (e) => {
+  if (e.target.id === 'edit-song') openEditor();
+});
+document.querySelector('#edit-validate').addEventListener('click', () => {
+  const errors = validateSong(
+    document.querySelector('#edit-title').value,
+    document.querySelector('#edit-key').value,
+    document.querySelector('#edit-body').value);
+  document.querySelector('#edit-errors').textContent =
+    errors.length ? '⚠️ ' + errors.join(' ') : '✓ Tutto valido: accordi riconosciuti, parentesi bilanciate.';
+});
+document.querySelector('#edit-save').addEventListener('click', () => {
+  const title = document.querySelector('#edit-title').value;
+  const category = document.querySelector('#edit-category').value;
+  const key = document.querySelector('#edit-key').value;
+  const body = document.querySelector('#edit-body').value;
+  const errors = validateSong(title, key, body);
+  if (errors.length) {
+    document.querySelector('#edit-errors').textContent = '⚠️ ' + errors.join(' ');
+    return;
+  }
+  songEdits[state.songId] = { title, category, key, body };
+  localStorage.setItem('canti_edits', JSON.stringify(songEdits));
+  editDialog.close();
+  render();
+});
+document.querySelector('#edit-reset').addEventListener('click', () => {
+  delete songEdits[state.songId];
+  localStorage.setItem('canti_edits', JSON.stringify(songEdits));
+  editDialog.close();
+  render();
+});
+document.querySelector('#edit-close').addEventListener('click', () => editDialog.close());
 // Importa canzoniere privato (file JSON consegnato da Muse).
 document.querySelector('#import-pack')?.addEventListener('change', async (e) => {
   const file = e.target.files[0];
@@ -380,7 +503,7 @@ function render() {
 }
 
 document.querySelector('#credits').textContent =
-  'Libro dei Canti v1.8.0 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
+  'Libro dei Canti v1.9.0 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
   + 'Canti tradizionali e di pubblico dominio; armonizzazioni per chitarra.';
 setNotation(state.notation);
 if ('serviceWorker' in navigator) {

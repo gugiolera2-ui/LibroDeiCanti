@@ -53,5 +53,24 @@
   <p id="credits"></p>
 </footer>
 <script type="module" src="js/app.js"></script>
+<dialog id="edit-dialog">
+  <h3>✏️ Modifica canto</h3>
+  <p class="muted">Gli accordi vanno tra parentesi quadre, agganciati alla
+    sillaba: es. [Do]Signore, [Sol]pietà. La modifica resta su questo
+    telefono, come una nota a mano sul libretto.</p>
+  <label>Titolo <input id="edit-title" type="text"></label>
+  <label>Categoria <input id="edit-category" type="text"></label>
+  <label>Tonalità originale <input id="edit-key" type="text" size="8"></label>
+  <label>Testo con accordi
+    <textarea id="edit-body" rows="16" spellcheck="false"></textarea>
+  </label>
+  <p id="edit-errors" class="errors"></p>
+  <div class="controls">
+    <button type="button" class="btn" id="edit-validate">✓ Valida</button>
+    <button type="button" class="btn" id="edit-save">💾 Salva modifica</button>
+    <button type="button" class="btn" id="edit-reset">↩️ Originale</button>
+    <button type="button" class="btn" id="edit-close">Chiudi</button>
+  </div>
+</dialog>
 </body>
 </html>
