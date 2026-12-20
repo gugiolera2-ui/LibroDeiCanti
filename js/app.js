@@ -168,6 +168,7 @@ function renderSong(song) {
       <span id="page-label">1</span>
       <div class="page-track"><div id="page-fill"></div></div>
       <button type="button" class="btn btn-mini" id="page-next-btn">›</button>
+      <button type="button" class="btn btn-mini" id="fit-page" aria-label="Massimizza nella pagina">⛶</button>
       <button type="button" class="btn btn-mini" id="settings-open-song" aria-label="Impostazioni">⚙️</button>
     </div>`;
   const on = (id, fn) => view.querySelector(id).addEventListener('click', fn);
@@ -176,8 +177,32 @@ function renderSong(song) {
   on('#up', () => { state.transpose += 1; render(); });
   on('#settings-open-song', () =>
     document.querySelector('#settings').showModal());
+  on('#fit-page', () => fitToPage());
   setupPager();
   setupPinch();
+}
+
+// Massimizza: carattere più grande possibile restando in una pagina.
+// Se risulta troppo piccolo, pizzico/A+ allargano comunque (più pagine).
+function fitToPage() {
+  const pager = view.querySelector('#pager');
+  const bodyEl = view.querySelector('#song-body');
+  if (!pager || !bodyEl) return;
+  const width = pager.clientWidth;
+  bodyEl.style.columnWidth = `${width - 36}px`;
+  bodyEl.style.transform = 'none';
+  let best = .5;
+  for (let scale = .5; scale <= 2.001; scale += .05) {
+    bodyEl.style.setProperty('--fs', scale.toFixed(2));
+    // Forza il layout e conta le pagine risultanti.
+    const pages = Math.round(bodyEl.scrollWidth / width);
+    if (pages <= 1) best = scale; else break;
+  }
+  state.fontScale = Number(best.toFixed(2));
+  state.page = 0;
+  localStorage.setItem('canti_font', String(state.fontScale));
+  bodyEl.style.setProperty('--fs', state.fontScale);
+  setupPager();
 }
 
 // Pagine ePub: impaginazione a colonne a tutta pagina, sfoglia con
@@ -255,7 +280,7 @@ function render() {
 }
 
 document.querySelector('#credits').textContent =
-  'Libro dei Canti v1.5.0 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
+  'Libro dei Canti v1.6.0 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
   + 'Canti tradizionali e di pubblico dominio; armonizzazioni per chitarra.';
 setNotation(state.notation);
 if ('serviceWorker' in navigator) {
