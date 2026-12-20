@@ -55,7 +55,7 @@ input[type="search"], select { font: inherit; width: 100%; padding: 11px;
 .pager { position: relative; overflow: hidden; border: 1px solid var(--border);
   border-radius: 12px; background: var(--card); }
 .song-body.paged { border: 0; border-radius: 0; height: 62dvh;
-  column-gap: 0; column-fill: auto; overflow: visible;
+  column-gap: 36px; column-fill: auto; overflow: visible;
   transition: transform .28s ease; }
 .song-body.paged .song-line, .song-body.paged .section-label {
   break-inside: avoid; }

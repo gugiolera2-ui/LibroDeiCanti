@@ -164,7 +164,10 @@ function setupPager() {
   let pages = 1;
   const measure = () => {
     const width = pager.clientWidth;
-    bodyEl.style.columnWidth = `${width}px`;
+    // Colonna = larghezza pagina meno i margini; il passo di sfoglia
+    // resta la larghezza intera (colonna + gap), così nessuna pagina
+    // sborda nella precedente né viene tagliata.
+    bodyEl.style.columnWidth = `${width - 36}px`;
     pages = Math.max(1, Math.round(bodyEl.scrollWidth / width));
     state.page = Math.min(state.page, pages - 1);
     bodyEl.style.transform = `translateX(${-state.page * width}px)`;
@@ -197,7 +200,7 @@ function render() {
 }
 
 document.querySelector('#credits').textContent =
-  'Libro dei Canti v1.1.0 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
+  'Libro dei Canti v1.1.1 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
   + 'Canti tradizionali e di pubblico dominio; armonizzazioni per chitarra.';
 setNotation(state.notation);
 if ('serviceWorker' in navigator) {
