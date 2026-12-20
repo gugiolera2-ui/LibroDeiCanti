@@ -11,6 +11,13 @@ catch { importedSongs = []; }
 let songEdits = {};
 try { songEdits = JSON.parse(localStorage.getItem('canti_edits') ?? '{}'); }
 catch { songEdits = {}; }
+let favorites = new Set();
+try { favorites = new Set(JSON.parse(localStorage.getItem('canti_favorites') ?? '[]')); }
+catch { favorites = new Set(); }
+function toggleFavorite(id) {
+  if (favorites.has(id)) favorites.delete(id); else favorites.add(id);
+  localStorage.setItem('canti_favorites', JSON.stringify([...favorites]));
+}
 const allSongs = () => [...SONGS, ...importedSongs]
   .map((s) => (songEdits[s.id] ? { ...s, ...songEdits[s.id] } : s));
 const state = {
@@ -83,98 +90,6 @@ for (const [id, key] of [['#color-bg', 'bg'], ['#color-text', 'text'],
     customColors[key] = e.target.value;
     localStorage.setItem('canti_custom_colors', JSON.stringify(customColors));
     applyCustomColors();
-// --- Editor canti con validazione ---
-const editDialog = document.querySelector('#edit-dialog');
-function validateSong(title, key, body) {
-  const errors = [];
-  if (!title.trim()) errors.push('Titolo mancante.');
-  if (!body.trim()) errors.push('Testo vuoto.');
-  if (!parseChord(key)) errors.push(`Tonalità non riconosciuta: "${key}".`);
-  const open = (body.match(/\[/g) ?? []).length;
-  const close = (body.match(/\]/g) ?? []).length;
-  if (open !== close) errors.push(`Parentesi quadre sbilanciate: ${open} aperte, ${close} chiuse.`);
-  const unknown = new Set();
-  for (const m of body.matchAll(/\[([^\]]+)\]/g)) {
-    if (!parseChord(m[1])) unknown.add(m[1]);
-  }
-  if (unknown.size) errors.push('Accordi non riconosciuti: ' + [...unknown].join(', '));
-  return errors;
-}
-function openEditor() {
-  const song = allSongs().find((x) => x.id === state.songId);
-  if (!song) return;
-  document.querySelector('#edit-title').value = song.title;
-  document.querySelector('#edit-category').value = song.category;
-  document.querySelector('#edit-key').value = song.key;
-  document.querySelector('#edit-body').value = song.body;
-  document.querySelector('#edit-errors').textContent = '';
-  editDialog.showModal();
-}
-document.addEventListener('click', (e) => {
-  if (e.target.id === 'edit-song') openEditor();
-});
-document.querySelector('#edit-validate').addEventListener('click', () => {
-  const errors = validateSong(
-    document.querySelector('#edit-title').value,
-    document.querySelector('#edit-key').value,
-    document.querySelector('#edit-body').value);
-  document.querySelector('#edit-errors').textContent =
-    errors.length ? '⚠️ ' + errors.join(' ') : '✓ Tutto valido: accordi riconosciuti, parentesi bilanciate.';
-});
-document.querySelector('#edit-save').addEventListener('click', () => {
-  const title = document.querySelector('#edit-title').value;
-  const category = document.querySelector('#edit-category').value;
-  const key = document.querySelector('#edit-key').value;
-  const body = document.querySelector('#edit-body').value;
-  const errors = validateSong(title, key, body);
-  if (errors.length) {
-    document.querySelector('#edit-errors').textContent = '⚠️ ' + errors.join(' ');
-    return;
-  }
-  songEdits[state.songId] = { title, category, key, body };
-  localStorage.setItem('canti_edits', JSON.stringify(songEdits));
-  editDialog.close();
-  render();
-});
-document.querySelector('#edit-reset').addEventListener('click', () => {
-  delete songEdits[state.songId];
-  localStorage.setItem('canti_edits', JSON.stringify(songEdits));
-  editDialog.close();
-  render();
-});
-document.querySelector('#edit-close').addEventListener('click', () => editDialog.close());
-// Importa canzoniere privato (file JSON consegnato da Muse).
-document.querySelector('#import-pack')?.addEventListener('change', async (e) => {
-  const file = e.target.files[0];
-  if (!file) return;
-  try {
-    const pack = JSON.parse(await file.text());
-    const songs = Array.isArray(pack) ? pack : pack.songs;
-    if (!Array.isArray(songs)) throw new Error('formato');
-    const known = new Set(importedSongs.map((x) => x.id));
-    let added = 0;
-    for (const song of songs) {
-      if (song?.id && song?.title && song?.body && !known.has(song.id)) {
-        importedSongs.push(song); known.add(song.id); added += 1;
-      }
-    }
-    localStorage.setItem('canti_imported', JSON.stringify(importedSongs));
-    alert(`Canzoniere importato: ${added} canti aggiunti, ` +
-      `${importedSongs.length} importati in totale su questo telefono.`);
-    render();
-  } catch {
-    alert('File non valido: serve un pacchetto canzoniere .json.');
-  }
-  e.target.value = '';
-});
-document.querySelector('#remove-imported')?.addEventListener('click', () => {
-  if (!importedSongs.length) { alert('Nessun canto importato.'); return; }
-  if (confirm(`Rimuovere i ${importedSongs.length} canti importati da questo telefono?`)) {
-    importedSongs = [];
-    localStorage.removeItem('canti_imported');
-    render();
-  }
-});
   });
 }
 document.querySelector('#color-reset')?.addEventListener('click', () => {
@@ -211,6 +126,10 @@ function openEditor() {
 }
 document.addEventListener('click', (e) => {
   if (e.target.id === 'edit-song') openEditor();
+  if (e.target.id === 'fav-song') {
+    toggleFavorite(state.songId);
+    e.target.textContent = favorites.has(state.songId) ? '⭐' : '☆';
+  }
 });
 document.querySelector('#edit-validate').addEventListener('click', () => {
   const errors = validateSong(
@@ -291,7 +210,8 @@ function renderList() {
   const categories = [...new Set(allSongs().map((s) => s.category))].sort();
   const query = state.query.toLowerCase();
   const results = allSongs().filter((song) =>
-    (state.category === 'all' || song.category === state.category)
+    (state.category === 'all' || (state.category === '⭐ Preferiti'
+      ? favorites.has(song.id) : song.category === state.category))
     && (!query || song.title.toLowerCase().includes(query)
       || song.body.toLowerCase().includes(query)));
   view.innerHTML = `
@@ -303,6 +223,7 @@ function renderList() {
              value="${esc(state.query)}">
       <select id="category">
         <option value="all">Tutte le sezioni</option>
+        <option ${state.category === '⭐ Preferiti' ? 'selected' : ''}>⭐ Preferiti</option>
         ${categories.map((c) => `<option ${state.category === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}
       </select>
     </div>
@@ -310,7 +231,7 @@ function renderList() {
       <button type="button" class="song-row" data-song="${esc(song.id)}">
         <span><b>${esc(song.title)}</b><br>
           <span class="muted">${esc(song.category)} · ${esc(song.author)}</span></span>
-        <span class="tag">${esc(keyName(keyPc(song.key), isMinorKey(song.key), state.notation))}</span>
+        <span class="fav" data-fav="${esc(song.id)}" title="Preferito">${favorites.has(song.id) ? '⭐' : '☆'}</span><span class="tag">${esc(keyName(keyPc(song.key), isMinorKey(song.key), state.notation))}</span>
       </button>`).join('')
       || '<p class="muted">Nessun canto trovato.</p>'}`;
   view.querySelector('#search').addEventListener('input', (e) => {
@@ -323,6 +244,12 @@ function renderList() {
   view.querySelector('#category').addEventListener('change', (e) => {
     state.category = e.target.value; renderList();
   });
+  view.querySelectorAll('[data-fav]').forEach((star) =>
+    star.addEventListener('click', (e) => {
+      e.stopPropagation();
+      toggleFavorite(star.dataset.fav);
+      renderList();
+    }));
   view.querySelectorAll('[data-song]').forEach((button) =>
     button.addEventListener('click', () => {
       state.songId = button.dataset.song; state.transpose = 0; render();
@@ -503,7 +430,7 @@ function render() {
 }
 
 document.querySelector('#credits').textContent =
-  'Libro dei Canti v1.9.0 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
+  'Libro dei Canti v1.10.0 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
   + 'Canti tradizionali e di pubblico dominio; armonizzazioni per chitarra.';
 setNotation(state.notation);
 if ('serviceWorker' in navigator) {
