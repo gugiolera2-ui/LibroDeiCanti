@@ -160,7 +160,7 @@ function renderSong(song) {
               aria-label="Pagina successiva"></button>
     </div>
     <div class="page-bar no-print">
-      <button type="button" class="btn btn-mini" id="back">←</button>
+      <button type="button" class="btn btn-mini" id="back" aria-label="Home, indice dei canti">🏠</button>
       <button type="button" class="btn btn-mini" id="down" aria-label="Abbassa tonalità">−</button>
       <span class="key-mini">${esc(keyName(targetPc, minor, state.notation))}</span>
       <button type="button" class="btn btn-mini" id="up" aria-label="Alza tonalità">+</button>
@@ -280,7 +280,7 @@ function render() {
 }
 
 document.querySelector('#credits').textContent =
-  'Libro dei Canti v1.6.0 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
+  'Libro dei Canti v1.6.1 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
   + 'Canti tradizionali e di pubblico dominio; armonizzazioni per chitarra.';
 setNotation(state.notation);
 if ('serviceWorker' in navigator) {
