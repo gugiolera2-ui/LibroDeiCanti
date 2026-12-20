@@ -122,3 +122,15 @@ dialog#settings h2 { margin-top: 0; color: var(--accent); }
 .song-body.full { min-height: calc(100dvh - 240px); touch-action: pan-y; }
 .controls { position: sticky; top: 74px; z-index: 4; background: var(--bg);
   padding: 8px 0; }
+
+/* Canto a tutta pagina: comandi minimi, tutto il resto a testo e accordi */
+body.song-open header, body.song-open footer { display: none; }
+body.song-open main { max-width: none; padding: 6px 8px 20px; }
+body.song-open h2 { font-size: 1.15rem; margin: 4px 0 0; display: inline-block; }
+body.song-open main > p.muted { font-size: .8rem; margin: 2px 0; }
+body.song-open .controls { top: 0; gap: 6px; margin: 6px 0; padding: 4px 0;
+  flex-wrap: nowrap; overflow-x: auto; }
+body.song-open .btn { padding: 5px 10px; font-size: .9rem; white-space: nowrap; }
+body.song-open .key-display { min-width: 0; font-size: 1rem; white-space: nowrap; }
+.song-body.full { min-height: calc(100dvh - 150px); padding: 12px 10px;
+  font-size: calc(var(--fs, 1) * clamp(1rem, 4.6vw, 1.4rem)); }

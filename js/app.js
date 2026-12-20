@@ -50,6 +50,7 @@ document.querySelector('#settings-open').addEventListener('click', () =>
 setTheme(state.theme);
 
 function renderList() {
+  document.body.classList.remove('song-open');
   const categories = [...new Set(SONGS.map((s) => s.category))].sort();
   const query = state.query.toLowerCase();
   const results = SONGS.filter((song) =>
@@ -119,6 +120,7 @@ function renderLine(line, semitones, targetKeyPc) {
 }
 
 function renderSong(song) {
+  document.body.classList.add('song-open');
   const originalPc = keyPc(song.key);
   const minor = isMinorKey(song.key);
   const targetPc = originalPc + state.transpose;
@@ -131,7 +133,7 @@ function renderSong(song) {
     return renderLine(line, state.transpose, targetPc);
   }).join('');
   view.innerHTML = `
-    <button type="button" class="btn no-print" id="back">← Indice</button>
+    <button type="button" class="btn btn-mini no-print" id="back">← Indice</button>
     <h2>${esc(song.title)}</h2>
     <p class="muted">${esc(song.category)} · ${esc(song.author)} ·
       tonalità originale ${esc(keyName(originalPc, minor, state.notation))}</p>
@@ -147,7 +149,7 @@ function renderSong(song) {
     ${capo ? `<p class="muted no-print">🎸 Capotasto: suona in
       <b>${esc(keyName(capo.shape, false, state.notation))}</b> con capo al
       ${capo.capo}° tasto.</p>` : ''}
-        <div class="song-body full" id="song-body" style="font-size:${state.fontScale}rem">${body}</div>`;
+        <div class="song-body full" id="song-body" style="--fs:${state.fontScale}">${body}</div>`;
   const on = (id, fn) => view.querySelector(id).addEventListener('click', fn);
   on('#back', () => { state.songId = null; render(); });
   on('#down', () => { state.transpose -= 1; render(); });
@@ -157,7 +159,7 @@ function renderSong(song) {
     state.fontScale = Math.max(.8, Math.min(2, state.fontScale + delta));
     localStorage.setItem('canti_font', String(state.fontScale));
     const el = view.querySelector('#song-body');
-    if (el) el.style.fontSize = `${state.fontScale}rem`;
+    if (el) el.style.setProperty('--fs', state.fontScale);
   };
   on('#font-down', () => setFont(-.1));
   on('#font-up', () => setFont(.1));
@@ -181,7 +183,7 @@ function setupPinch() {
         state.fontScale + (d > dist ? .1 : -.1)));
       localStorage.setItem('canti_font', String(state.fontScale));
       dist = d;
-      el.style.fontSize = `${state.fontScale}rem`;
+      el.style.setProperty('--fs', state.fontScale);
     } else if (dist === null) dist = d;
   }, { passive: false });
   el.addEventListener('touchend', () => { dist = null; });
@@ -193,7 +195,7 @@ function render() {
 }
 
 document.querySelector('#credits').textContent =
-  'Libro dei Canti v1.3.0 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
+  'Libro dei Canti v1.4.0 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
   + 'Canti tradizionali e di pubblico dominio; armonizzazioni per chitarra.';
 setNotation(state.notation);
 if ('serviceWorker' in navigator) {
