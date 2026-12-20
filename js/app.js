@@ -208,6 +208,22 @@ function setupPager() {
   view.querySelector('#page-prev').addEventListener('click', () => go(-1));
   view.querySelector('#page-next-btn').addEventListener('click', () => go(1));
   view.querySelector('#page-prev-btn').addEventListener('click', () => go(-1));
+  // Pizzico a due dita = carattere più grande/piccolo con
+  // ri-impaginazione, come nei lettori ePub (non lente del browser).
+  let pinchDist = null;
+  pager.addEventListener('touchmove', (e) => {
+    if (e.touches.length !== 2) return;
+    e.preventDefault();
+    const [a, b] = e.touches;
+    const dist = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+    if (pinchDist !== null && Math.abs(dist - pinchDist) > 36) {
+      state.fontScale = Math.max(.8, Math.min(1.8,
+        state.fontScale + (dist > pinchDist ? .1 : -.1)));
+      pinchDist = dist;
+      render();
+    } else if (pinchDist === null) pinchDist = dist;
+  }, { passive: false });
+  pager.addEventListener('touchend', () => { pinchDist = null; });
   let touchX = null;
   pager.addEventListener('touchstart', (e) => { touchX = e.touches[0].clientX; }, { passive: true });
   pager.addEventListener('touchend', (e) => {
@@ -233,7 +249,7 @@ function render() {
 }
 
 document.querySelector('#credits').textContent =
-  'Libro dei Canti v1.2.1 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
+  'Libro dei Canti v1.2.2 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
   + 'Canti tradizionali e di pubblico dominio; armonizzazioni per chitarra.';
 setNotation(state.notation);
 if ('serviceWorker' in navigator) {
