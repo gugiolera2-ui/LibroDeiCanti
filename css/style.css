@@ -80,7 +80,7 @@ input[type="search"], select { font: inherit; width: 100%; padding: 11px;
 
 .pager { position: relative; overflow: hidden; border: 1px solid var(--border);
   border-radius: 12px; background: var(--card); }
-.song-body.paged { border: 0; border-radius: 0; height: 62dvh;
+.song-body.paged { border: 0; border-radius: 0; height: min(62dvh, calc(100dvh - 380px)); min-height: 300px;
   column-gap: 36px; column-fill: auto; overflow: visible;
   transition: transform .28s ease; }
 .song-body.paged .song-line, .song-body.paged .section-label {
@@ -110,3 +110,10 @@ dialog#settings h2 { margin-top: 0; color: var(--accent); }
   border-radius: 10px; padding: 10px 12px; font-weight: 700; }
 .theme-swatch.active { border-color: var(--accent);
   box-shadow: 0 0 0 2px var(--accent) inset; }
+
+.tap-zone { z-index: 2; touch-action: pan-y; }
+.tap-zone::after { position: absolute; top: 50%; transform: translateY(-50%);
+  font-size: 2rem; color: var(--muted); opacity: .55; }
+.tap-zone.left::after { content: "‹"; left: 6px; }
+.tap-zone.right::after { content: "›"; right: 6px; }
+.pager { touch-action: pan-y; }
