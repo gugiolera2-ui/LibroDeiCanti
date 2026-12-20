@@ -258,6 +258,11 @@ function renderList() {
 }
 
 function renderLine(line, semitones, targetKeyPc) {
+  if (/^(\[[^\]]+\]\s*)+$/.test(line.trim())) {
+    return [...line.matchAll(/\[([^\]]+)\]/g)]
+      .map((m) => `<span class="chord">${esc(transposeChord(m[1], semitones, state.notation, targetKeyPc))}</span>`)
+      .join(' ');
+  }
   // ChordPro: [Accordo]sillaba — ogni accordo sopra la sua sillaba.
   const parts = line.split(/(\[[^\]]+\])/).filter(Boolean);
   let html = '';
@@ -321,6 +326,8 @@ function renderSong(song) {
       <span id="page-label">1</span>
       <div class="page-track"><div id="page-fill"></div></div>
       <button type="button" class="btn btn-mini" id="page-next-btn">›</button>
+      <button type="button" class="btn btn-mini" id="fav-song" title="Preferito">${favorites.has(song.id) ? '⭐' : '☆'}</button>
+      <button type="button" class="btn btn-mini" id="edit-song" title="Modifica canto">✏️</button>
       <button type="button" class="btn btn-mini" id="fit-page" aria-label="Massimizza nella pagina">⛶</button>
     </div>`;
   const on = (id, fn) => view.querySelector(id).addEventListener('click', fn);
@@ -430,7 +437,7 @@ function render() {
 }
 
 document.querySelector('#credits').textContent =
-  'Libro dei Canti v1.10.0 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
+  'Libro dei Canti v1.10.1 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
   + 'Canti tradizionali e di pubblico dominio; armonizzazioni per chitarra.';
 setNotation(state.notation);
 if ('serviceWorker' in navigator) {

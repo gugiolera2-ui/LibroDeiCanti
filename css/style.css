@@ -166,3 +166,6 @@ body.song-open main { padding: 0; }
 .color-rows label { display: flex; align-items: center; gap: 6px; font-weight: 700; }
 .color-rows input[type="color"] { width: 44px; height: 34px; border: 1px solid var(--border);
   border-radius: 8px; background: var(--card); padding: 2px; cursor: pointer; }
+
+.page-bar .btn-mini { padding: 5px 6px !important; }
+.page-track { flex: 1 1 24px; min-width: 24px; }
