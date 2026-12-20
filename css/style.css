@@ -117,3 +117,8 @@ dialog#settings h2 { margin-top: 0; color: var(--accent); }
 .tap-zone.left::after { content: "‹"; left: 6px; }
 .tap-zone.right::after { content: "›"; right: 6px; }
 .pager { touch-action: pan-y; }
+
+/* Vista canto a intera pagina: solo la canzone, controlli compatti */
+.song-body.full { min-height: calc(100dvh - 240px); touch-action: pan-y; }
+.controls { position: sticky; top: 74px; z-index: 4; background: var(--bg);
+  padding: 8px 0; }

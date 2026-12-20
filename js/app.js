@@ -7,8 +7,7 @@ import {
 const view = document.querySelector('#view');
 const state = {
   notation: localStorage.getItem('canti_notation') ?? 'it',
-  query: '', category: 'all', songId: null, transpose: 0, fontScale: 1,
-  paged: localStorage.getItem('canti_paged') === '1', page: 0,
+  query: '', category: 'all', songId: null, transpose: 0, fontScale: Number(localStorage.getItem('canti_font') ?? 1) || 1,
   theme: localStorage.getItem('canti_theme') ?? 'pergamena',
 };
 
@@ -143,111 +142,49 @@ function renderSong(song) {
       <button type="button" class="btn" id="reset">Originale</button>
       <button type="button" class="btn" id="font-down">A−</button>
       <button type="button" class="btn" id="font-up">A+</button>
-      <button type="button" class="btn" id="mode">${state.paged ? '📜 Scorrimento' : '📖 Modalità libro'}</button>
       <button type="button" class="btn" id="print">🖨️ Stampa</button>
     </div>
     ${capo ? `<p class="muted no-print">🎸 Capotasto: suona in
       <b>${esc(keyName(capo.shape, false, state.notation))}</b> con capo al
       ${capo.capo}° tasto.</p>` : ''}
-    ${state.paged
-      ? `<div class="pager" id="pager">
-           <div class="song-body paged" id="paged-body"
-                style="font-size:${state.fontScale}rem">${body}</div>
-           <button type="button" class="tap-zone left" id="page-prev"
-                   aria-label="Pagina precedente"></button>
-           <button type="button" class="tap-zone right" id="page-next"
-                   aria-label="Pagina successiva"></button>
-         </div>
-         <div class="page-bar no-print">
-           <button type="button" class="btn" id="page-prev-btn">‹</button>
-           <span id="page-label">Pagina 1</span>
-           <div class="page-track"><div id="page-fill"></div></div>
-           <button type="button" class="btn" id="page-next-btn">›</button>
-         </div>`
-      : `<div class="song-body" style="font-size:${state.fontScale}rem">${body}</div>`}`;
+        <div class="song-body full" id="song-body" style="font-size:${state.fontScale}rem">${body}</div>`;
   const on = (id, fn) => view.querySelector(id).addEventListener('click', fn);
   on('#back', () => { state.songId = null; render(); });
   on('#down', () => { state.transpose -= 1; render(); });
   on('#up', () => { state.transpose += 1; render(); });
   on('#reset', () => { state.transpose = 0; render(); });
-  on('#font-down', () => { state.fontScale = Math.max(.8, state.fontScale - .1); render(); });
-  on('#font-up', () => { state.fontScale = Math.min(1.8, state.fontScale + .1); render(); });
+  const setFont = (delta) => {
+    state.fontScale = Math.max(.8, Math.min(2, state.fontScale + delta));
+    localStorage.setItem('canti_font', String(state.fontScale));
+    const el = view.querySelector('#song-body');
+    if (el) el.style.fontSize = `${state.fontScale}rem`;
+  };
+  on('#font-down', () => setFont(-.1));
+  on('#font-up', () => setFont(.1));
   on('#print', () => window.print());
-  on('#mode', () => {
-    state.paged = !state.paged; state.page = 0;
-    localStorage.setItem('canti_paged', state.paged ? '1' : '0');
-    render();
-  });
-  if (state.paged) setupPager();
+  setupPinch();
 }
 
-// Modalità libro (ePub): impaginazione a colonne, una pagina per schermata.
-function setupPager() {
-  const pager = view.querySelector('#pager');
-  const bodyEl = view.querySelector('#paged-body');
-  const label = view.querySelector('#page-label');
-  const fill = view.querySelector('#page-fill');
-  let pages = 1;
-  const measure = () => {
-    const width = pager.clientWidth;
-    // Colonna = larghezza pagina meno i margini; il passo di sfoglia
-    // resta la larghezza intera (colonna + gap), così nessuna pagina
-    // sborda nella precedente né viene tagliata.
-    bodyEl.style.columnWidth = `${width - 36}px`;
-    pages = Math.max(1, Math.round(bodyEl.scrollWidth / width));
-    state.page = Math.min(state.page, pages - 1);
-    bodyEl.style.transform = `translateX(${-state.page * width}px)`;
-    label.textContent = `Pagina ${state.page + 1} di ${pages}`;
-    fill.style.width = `${((state.page + 1) / pages) * 100}%`;
-  };
-  const go = (delta) => {
-    state.page = Math.max(0, Math.min(pages - 1, state.page + delta));
-    measure();
-  };
-  view.querySelector('#page-next').addEventListener('click', () => go(1));
-  view.querySelector('#page-prev').addEventListener('click', () => go(-1));
-  view.querySelector('#page-next-btn').addEventListener('click', () => go(1));
-  view.querySelector('#page-prev-btn').addEventListener('click', () => go(-1));
-  // Pizzico a due dita = carattere più grande/piccolo con
-  // ri-impaginazione, come nei lettori ePub (non lente del browser).
-  let pinchDist = null;
-  pager.addEventListener('touchmove', (e) => {
+// Pizzico a due dita sul canto: carattere più grande/piccolo con
+// riadattamento del testo, come un ePub. La scelta resta memorizzata.
+function setupPinch() {
+  const el = view.querySelector('#song-body');
+  if (!el) return;
+  let dist = null;
+  el.addEventListener('touchmove', (e) => {
     if (e.touches.length !== 2) return;
     e.preventDefault();
     const [a, b] = e.touches;
-    const dist = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
-    if (pinchDist !== null && Math.abs(dist - pinchDist) > 36) {
-      state.fontScale = Math.max(.8, Math.min(1.8,
-        state.fontScale + (dist > pinchDist ? .1 : -.1)));
-      pinchDist = dist;
-      render();
-    } else if (pinchDist === null) pinchDist = dist;
+    const d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+    if (dist !== null && Math.abs(d - dist) > 36) {
+      state.fontScale = Math.max(.8, Math.min(2,
+        state.fontScale + (d > dist ? .1 : -.1)));
+      localStorage.setItem('canti_font', String(state.fontScale));
+      dist = d;
+      el.style.fontSize = `${state.fontScale}rem`;
+    } else if (dist === null) dist = d;
   }, { passive: false });
-  pager.addEventListener('touchend', () => { pinchDist = null; });
-  // Swipe orizzontale per sfogliare, con soppressione del click
-  // che il tocco genererebbe sulle zone laterali.
-  let swipeX = null; let swiped = false;
-  pager.addEventListener('pointerdown', (e) => {
-    swipeX = e.clientX; swiped = false;
-  });
-  pager.addEventListener('pointerup', (e) => {
-    if (swipeX === null) return;
-    const dx = e.clientX - swipeX;
-    if (Math.abs(dx) > 42) { swiped = true; go(dx < 0 ? 1 : -1); }
-    swipeX = null;
-  });
-  pager.addEventListener('click', (e) => {
-    if (swiped) { e.stopPropagation(); e.preventDefault(); swiped = false; }
-  }, true);
-  // Riadattamento vero (come un ePub): a ogni cambio di dimensione,
-  // carattere o zoom del browser, le pagine si ricalcolano.
-  const remeasure = () => requestAnimationFrame(() =>
-    requestAnimationFrame(measure));
-  window.addEventListener('resize', remeasure);
-  window.visualViewport?.addEventListener('resize', remeasure);
-  document.fonts?.ready.then(remeasure);
-  remeasure();
-  setTimeout(measure, 120);
+  el.addEventListener('touchend', () => { dist = null; });
 }
 
 function render() {
@@ -256,7 +193,7 @@ function render() {
 }
 
 document.querySelector('#credits').textContent =
-  'Libro dei Canti v1.2.3 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
+  'Libro dei Canti v1.3.0 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
   + 'Canti tradizionali e di pubblico dominio; armonizzazioni per chitarra.';
 setNotation(state.notation);
 if ('serviceWorker' in navigator) {
