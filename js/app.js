@@ -216,8 +216,15 @@ function setupPager() {
     if (Math.abs(dx) > 48) go(dx < 0 ? 1 : -1);
     touchX = null;
   }, { passive: true });
-  window.addEventListener('resize', measure, { once: true });
-  requestAnimationFrame(measure);
+  // Riadattamento vero (come un ePub): a ogni cambio di dimensione,
+  // carattere o zoom del browser, le pagine si ricalcolano.
+  const remeasure = () => requestAnimationFrame(() =>
+    requestAnimationFrame(measure));
+  window.addEventListener('resize', remeasure);
+  window.visualViewport?.addEventListener('resize', remeasure);
+  document.fonts?.ready.then(remeasure);
+  remeasure();
+  setTimeout(measure, 120);
 }
 
 function render() {
@@ -226,7 +233,7 @@ function render() {
 }
 
 document.querySelector('#credits').textContent =
-  'Libro dei Canti v1.2.0 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
+  'Libro dei Canti v1.2.1 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
   + 'Canti tradizionali e di pubblico dominio; armonizzazioni per chitarra.';
 setNotation(state.notation);
 if ('serviceWorker' in navigator) {
