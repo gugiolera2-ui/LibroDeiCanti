@@ -5,6 +5,11 @@ import {
 } from './chords.js';
 
 const view = document.querySelector('#view');
+// Canti importati da pacchetti privati: vivono solo su questo telefono.
+let importedSongs = [];
+try { importedSongs = JSON.parse(localStorage.getItem('canti_imported') ?? '[]'); }
+catch { importedSongs = []; }
+const allSongs = () => [...SONGS, ...importedSongs];
 const state = {
   notation: localStorage.getItem('canti_notation') ?? 'it',
   query: '', category: 'all', songId: null, transpose: 0, fontScale: Number(localStorage.getItem('canti_font') ?? 1) || 1,
@@ -75,6 +80,38 @@ for (const [id, key] of [['#color-bg', 'bg'], ['#color-text', 'text'],
     customColors[key] = e.target.value;
     localStorage.setItem('canti_custom_colors', JSON.stringify(customColors));
     applyCustomColors();
+// Importa canzoniere privato (file JSON consegnato da Muse).
+document.querySelector('#import-pack')?.addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  try {
+    const pack = JSON.parse(await file.text());
+    const songs = Array.isArray(pack) ? pack : pack.songs;
+    if (!Array.isArray(songs)) throw new Error('formato');
+    const known = new Set(importedSongs.map((x) => x.id));
+    let added = 0;
+    for (const song of songs) {
+      if (song?.id && song?.title && song?.body && !known.has(song.id)) {
+        importedSongs.push(song); known.add(song.id); added += 1;
+      }
+    }
+    localStorage.setItem('canti_imported', JSON.stringify(importedSongs));
+    alert(`Canzoniere importato: ${added} canti aggiunti, ` +
+      `${importedSongs.length} importati in totale su questo telefono.`);
+    render();
+  } catch {
+    alert('File non valido: serve un pacchetto canzoniere .json.');
+  }
+  e.target.value = '';
+});
+document.querySelector('#remove-imported')?.addEventListener('click', () => {
+  if (!importedSongs.length) { alert('Nessun canto importato.'); return; }
+  if (confirm(`Rimuovere i ${importedSongs.length} canti importati da questo telefono?`)) {
+    importedSongs = [];
+    localStorage.removeItem('canti_imported');
+    render();
+  }
+});
   });
 }
 document.querySelector('#color-reset')?.addEventListener('click', () => {
@@ -82,6 +119,38 @@ document.querySelector('#color-reset')?.addEventListener('click', () => {
   setTheme(state.theme);
 });
 applyCustomColors();
+// Importa canzoniere privato (file JSON consegnato da Muse).
+document.querySelector('#import-pack')?.addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  try {
+    const pack = JSON.parse(await file.text());
+    const songs = Array.isArray(pack) ? pack : pack.songs;
+    if (!Array.isArray(songs)) throw new Error('formato');
+    const known = new Set(importedSongs.map((x) => x.id));
+    let added = 0;
+    for (const song of songs) {
+      if (song?.id && song?.title && song?.body && !known.has(song.id)) {
+        importedSongs.push(song); known.add(song.id); added += 1;
+      }
+    }
+    localStorage.setItem('canti_imported', JSON.stringify(importedSongs));
+    alert(`Canzoniere importato: ${added} canti aggiunti, ` +
+      `${importedSongs.length} importati in totale su questo telefono.`);
+    render();
+  } catch {
+    alert('File non valido: serve un pacchetto canzoniere .json.');
+  }
+  e.target.value = '';
+});
+document.querySelector('#remove-imported')?.addEventListener('click', () => {
+  if (!importedSongs.length) { alert('Nessun canto importato.'); return; }
+  if (confirm(`Rimuovere i ${importedSongs.length} canti importati da questo telefono?`)) {
+    importedSongs = [];
+    localStorage.removeItem('canti_imported');
+    render();
+  }
+});
 const setFontGlobal = (delta) => {
   state.fontScale = Math.max(.8, Math.min(2, state.fontScale + delta));
   localStorage.setItem('canti_font', String(state.fontScale));
@@ -96,14 +165,14 @@ document.querySelector('#print-song').addEventListener('click', () => window.pri
 
 function renderList() {
   document.body.classList.remove('song-open');
-  const categories = [...new Set(SONGS.map((s) => s.category))].sort();
+  const categories = [...new Set(allSongs().map((s) => s.category))].sort();
   const query = state.query.toLowerCase();
-  const results = SONGS.filter((song) =>
+  const results = allSongs().filter((song) =>
     (state.category === 'all' || song.category === state.category)
     && (!query || song.title.toLowerCase().includes(query)
       || song.body.toLowerCase().includes(query)));
   view.innerHTML = `
-    <p class="muted">${SONGS.length} canti con accordi per chitarra.
+    <p class="muted">${allSongs().length} canti con accordi per chitarra.
       Ogni canto si traspone in qualsiasi tonalità e gli accordi si
       ricodificano su tutto il testo.</p>
     <div class="filters">
@@ -306,12 +375,12 @@ function setupPinch() {
 }
 
 function render() {
-  const song = SONGS.find((s) => s.id === state.songId);
+  const song = allSongs().find((s) => s.id === state.songId);
   if (song) renderSong(song); else renderList();
 }
 
 document.querySelector('#credits').textContent =
-  'Libro dei Canti v1.7.0 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
+  'Libro dei Canti v1.8.0 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
   + 'Canti tradizionali e di pubblico dominio; armonizzazioni per chitarra.';
 setNotation(state.notation);
 if ('serviceWorker' in navigator) {
