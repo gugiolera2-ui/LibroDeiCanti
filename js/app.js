@@ -8,6 +8,7 @@ const view = document.querySelector('#view');
 const state = {
   notation: localStorage.getItem('canti_notation') ?? 'it',
   query: '', category: 'all', songId: null, transpose: 0, fontScale: 1,
+  paged: localStorage.getItem('canti_paged') === '1', page: 0,
 };
 
 const esc = (v) => String(v ?? '')
@@ -116,12 +117,28 @@ function renderSong(song) {
       <button type="button" class="btn" id="reset">Originale</button>
       <button type="button" class="btn" id="font-down">A−</button>
       <button type="button" class="btn" id="font-up">A+</button>
+      <button type="button" class="btn" id="mode">${state.paged ? '📜 Scorrimento' : '📖 Modalità libro'}</button>
       <button type="button" class="btn" id="print">🖨️ Stampa</button>
     </div>
     ${capo ? `<p class="muted no-print">🎸 Capotasto: suona in
       <b>${esc(keyName(capo.shape, false, state.notation))}</b> con capo al
       ${capo.capo}° tasto.</p>` : ''}
-    <div class="song-body" style="font-size:${state.fontScale}rem">${body}</div>`;
+    ${state.paged
+      ? `<div class="pager" id="pager">
+           <div class="song-body paged" id="paged-body"
+                style="font-size:${state.fontScale}rem">${body}</div>
+           <button type="button" class="tap-zone left" id="page-prev"
+                   aria-label="Pagina precedente"></button>
+           <button type="button" class="tap-zone right" id="page-next"
+                   aria-label="Pagina successiva"></button>
+         </div>
+         <div class="page-bar no-print">
+           <button type="button" class="btn" id="page-prev-btn">‹</button>
+           <span id="page-label">Pagina 1</span>
+           <div class="page-track"><div id="page-fill"></div></div>
+           <button type="button" class="btn" id="page-next-btn">›</button>
+         </div>`
+      : `<div class="song-body" style="font-size:${state.fontScale}rem">${body}</div>`}`;
   const on = (id, fn) => view.querySelector(id).addEventListener('click', fn);
   on('#back', () => { state.songId = null; render(); });
   on('#down', () => { state.transpose -= 1; render(); });
@@ -130,6 +147,48 @@ function renderSong(song) {
   on('#font-down', () => { state.fontScale = Math.max(.8, state.fontScale - .1); render(); });
   on('#font-up', () => { state.fontScale = Math.min(1.8, state.fontScale + .1); render(); });
   on('#print', () => window.print());
+  on('#mode', () => {
+    state.paged = !state.paged; state.page = 0;
+    localStorage.setItem('canti_paged', state.paged ? '1' : '0');
+    render();
+  });
+  if (state.paged) setupPager();
+}
+
+// Modalità libro (ePub): impaginazione a colonne, una pagina per schermata.
+function setupPager() {
+  const pager = view.querySelector('#pager');
+  const bodyEl = view.querySelector('#paged-body');
+  const label = view.querySelector('#page-label');
+  const fill = view.querySelector('#page-fill');
+  let pages = 1;
+  const measure = () => {
+    const width = pager.clientWidth;
+    bodyEl.style.columnWidth = `${width}px`;
+    pages = Math.max(1, Math.round(bodyEl.scrollWidth / width));
+    state.page = Math.min(state.page, pages - 1);
+    bodyEl.style.transform = `translateX(${-state.page * width}px)`;
+    label.textContent = `Pagina ${state.page + 1} di ${pages}`;
+    fill.style.width = `${((state.page + 1) / pages) * 100}%`;
+  };
+  const go = (delta) => {
+    state.page = Math.max(0, Math.min(pages - 1, state.page + delta));
+    measure();
+  };
+  view.querySelector('#page-next').addEventListener('click', () => go(1));
+  view.querySelector('#page-prev').addEventListener('click', () => go(-1));
+  view.querySelector('#page-next-btn').addEventListener('click', () => go(1));
+  view.querySelector('#page-prev-btn').addEventListener('click', () => go(-1));
+  let touchX = null;
+  pager.addEventListener('touchstart', (e) => { touchX = e.touches[0].clientX; }, { passive: true });
+  pager.addEventListener('touchend', (e) => {
+    if (touchX === null) return;
+    const dx = e.changedTouches[0].clientX - touchX;
+    if (Math.abs(dx) > 48) go(dx < 0 ? 1 : -1);
+    touchX = null;
+  }, { passive: true });
+  window.addEventListener('resize', measure, { once: true });
+  requestAnimationFrame(measure);
 }
 
 function render() {
@@ -138,7 +197,7 @@ function render() {
 }
 
 document.querySelector('#credits').textContent =
-  'Libro dei Canti v1.0.1 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
+  'Libro dei Canti v1.1.0 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
   + 'Canti tradizionali e di pubblico dominio; armonizzazioni per chitarra.';
 setNotation(state.notation);
 if ('serviceWorker' in navigator) {

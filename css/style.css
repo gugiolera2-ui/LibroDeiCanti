@@ -51,3 +51,22 @@ input[type="search"], select { font: inherit; width: 100%; padding: 11px;
   body { background: #fff; }
   .song-body { border: 0; padding: 0; }
 }
+
+.pager { position: relative; overflow: hidden; border: 1px solid var(--border);
+  border-radius: 12px; background: var(--card); }
+.song-body.paged { border: 0; border-radius: 0; height: 62dvh;
+  column-gap: 0; column-fill: auto; overflow: visible;
+  transition: transform .28s ease; }
+.song-body.paged .song-line, .song-body.paged .section-label {
+  break-inside: avoid; }
+.tap-zone { position: absolute; top: 0; bottom: 0; width: 22%;
+  background: transparent; border: 0; cursor: pointer; padding: 0; }
+.tap-zone.left { left: 0; } .tap-zone.right { right: 0; }
+.page-bar { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+.page-track { flex: 1; height: 6px; background: var(--accent-soft);
+  border-radius: 999px; overflow: hidden; }
+#page-fill { height: 100%; background: var(--accent); width: 0;
+  transition: width .28s ease; }
+@media print { .pager { overflow: visible; border: 0; }
+  .song-body.paged { height: auto; column-width: auto !important;
+    transform: none !important; } .tap-zone { display: none; } }
