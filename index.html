@@ -12,12 +12,20 @@
 <body>
 <header>
   <h1>🎵 Libro dei Canti</h1>
+  <button type="button" id="settings-open" class="gear" aria-label="Impostazioni">⚙️</button>
+</header>
+<main id="view"></main>
+<dialog id="settings">
+  <h2>⚙️ Impostazioni</h2>
+  <h3>Notazione accordi</h3>
   <div class="notation-toggle" role="group" aria-label="Notazione accordi">
     <button type="button" id="notation-it" class="active">Do Re Mi</button>
     <button type="button" id="notation-int">C D E</button>
   </div>
-</header>
-<main id="view"></main>
+  <h3>Tema</h3>
+  <div id="theme-swatches" class="theme-swatches"></div>
+  <form method="dialog"><button class="btn">Chiudi</button></form>
+</dialog>
 <footer>
   <p id="credits"></p>
 </footer>

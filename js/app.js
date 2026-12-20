@@ -9,6 +9,7 @@ const state = {
   notation: localStorage.getItem('canti_notation') ?? 'it',
   query: '', category: 'all', songId: null, transpose: 0, fontScale: 1,
   paged: localStorage.getItem('canti_paged') === '1', page: 0,
+  theme: localStorage.getItem('canti_theme') ?? 'pergamena',
 };
 
 const esc = (v) => String(v ?? '')
@@ -23,6 +24,31 @@ function setNotation(notation) {
 }
 document.querySelector('#notation-it').addEventListener('click', () => setNotation('it'));
 document.querySelector('#notation-int').addEventListener('click', () => setNotation('int'));
+
+const THEMES = [
+  ['pergamena', '📜 Pergamena', '#e8d8b0', '#2c1a08'],
+  ['steampunk', '⚙️ Steampunk', '#1a1a1a', '#f0e2c4'],
+  ['bosco', '🌲 Bosco', '#0d1a0d', '#d8f0c8'],
+  ['drago', '🐉 Drago', '#1a0808', '#f2d8d8'],
+  ['ghiaccio', '❄️ Ghiaccio', '#080e1a', '#d8eaf8'],
+  ['avvento', '🕯️ Avvento', '#160f24', '#e6dcf8'],
+];
+function setTheme(theme) {
+  state.theme = theme;
+  localStorage.setItem('canti_theme', theme);
+  document.documentElement.dataset.theme = theme;
+  document.querySelectorAll('.theme-swatch').forEach((el) =>
+    el.classList.toggle('active', el.dataset.theme === theme));
+}
+const swatches = document.querySelector('#theme-swatches');
+swatches.innerHTML = THEMES.map(([id, label, bg, fg]) =>
+  `<button type="button" class="theme-swatch" data-theme="${id}"
+     style="background:${bg};color:${fg}">${label}</button>`).join('');
+swatches.querySelectorAll('.theme-swatch').forEach((el) =>
+  el.addEventListener('click', () => setTheme(el.dataset.theme)));
+document.querySelector('#settings-open').addEventListener('click', () =>
+  document.querySelector('#settings').showModal());
+setTheme(state.theme);
 
 function renderList() {
   const categories = [...new Set(SONGS.map((s) => s.category))].sort();
@@ -200,7 +226,7 @@ function render() {
 }
 
 document.querySelector('#credits').textContent =
-  'Libro dei Canti v1.1.1 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
+  'Libro dei Canti v1.2.0 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
   + 'Canti tradizionali e di pubblico dominio; armonizzazioni per chitarra.';
 setNotation(state.notation);
 if ('serviceWorker' in navigator) {
