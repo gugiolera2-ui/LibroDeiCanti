@@ -75,3 +75,64 @@ export function backupCounts(backup) {
     scaletta: backup.scaletta.length,
   };
 }
+
+// Migrazione doppioni: un pacchetto ripulito può dichiarare
+// aliases {idRimosso: idTenuto}. Stelline, modifiche, scaletta,
+// recenti e trasposizioni ricordate sul doppione rimosso passano
+// al canto tenuto, così la pulizia non perde nulla di personale.
+// Se tenuto e rimosso hanno entrambi una modifica (o trasposizione),
+// resta quella del tenuto e il conflitto viene contato, non nascosto.
+// I canti nascosti NON migrano: nascondere il doppione non deve
+// nascondere il canto tenuto.
+export function migrateAliases(data, aliases) {
+  const map = {};
+  if (isPlainObject(aliases)) {
+    for (const [from, to] of Object.entries(aliases)) {
+      if (typeof to === 'string' && to && from !== to) map[from] = to;
+    }
+  }
+  const resolve = (id) => {
+    let cur = id; const seen = new Set();
+    while (map[cur] && !seen.has(cur)) { seen.add(cur); cur = map[cur]; }
+    return cur;
+  };
+  const moved = { favorites: 0, edits: 0, scaletta: 0, recent: 0,
+    transpose: 0, conflicts: 0 };
+  const mapList = (list, key) => {
+    const out = [];
+    for (const id of stringArray(list)) {
+      const target = resolve(id);
+      if (target !== id) moved[key] += 1;
+      if (!out.includes(target)) out.push(target);
+    }
+    return out;
+  };
+  const favorites = mapList(data.favorites, 'favorites');
+  const scaletta = mapList(data.scaletta, 'scaletta');
+  const recent = mapList(data.recent, 'recent').slice(0, 8);
+  const edits = {};
+  if (isPlainObject(data.edits)) {
+    // Prima le modifiche già sul tenuto: vincono sui conflitti.
+    for (const [id, edit] of Object.entries(data.edits)) {
+      if (resolve(id) === id && validEdit(edit)) edits[id] = edit;
+    }
+    for (const [id, edit] of Object.entries(data.edits)) {
+      const target = resolve(id);
+      if (target === id || !validEdit(edit)) continue;
+      if (edits[target]) moved.conflicts += 1;
+      else { edits[target] = edit; moved.edits += 1; }
+    }
+  }
+  const transpose = {};
+  const rawTranspose = transposeMap(data.transpose);
+  for (const [id, n] of Object.entries(rawTranspose)) {
+    if (resolve(id) === id) transpose[id] = n;
+  }
+  for (const [id, n] of Object.entries(rawTranspose)) {
+    const target = resolve(id);
+    if (target === id) continue;
+    if (transpose[target] !== undefined) moved.conflicts += 1;
+    else { transpose[target] = n; moved.transpose += 1; }
+  }
+  return { favorites, scaletta, recent, edits, transpose, moved };
+}

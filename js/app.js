@@ -2,7 +2,7 @@
 import { SONGS } from './songs.js';
 import {
   capoSuggestion, isMinorKey, keyName, keyPc, transposeChord, parseChord, transposeFreeChordLine, unwrapBracketAnnotations } from './chords.js';
-import { backupCounts, buildBackup, parseBackup } from './backup.js';
+import { backupCounts, buildBackup, migrateAliases, parseBackup } from './backup.js';
 
 const view = document.querySelector('#view');
 // Canti importati da pacchetti privati: vivono solo su questo telefono.
@@ -355,8 +355,35 @@ document.querySelector('#import-pack')?.addEventListener('change', async (e) => 
       }
     }
     localStorage.setItem('canti_imported', JSON.stringify(importedSongs));
+    // Pacchetto ripulito dai doppioni: stelline/modifiche/scaletta/
+    // trasposizioni sul doppione rimosso passano al canto tenuto.
+    let migrationNote = '';
+    if (pack.aliases && typeof pack.aliases === 'object') {
+      const present = new Set(importedSongs.map((x) => x.id));
+      const aliases = Object.fromEntries(Object.entries(pack.aliases)
+        .filter(([, to]) => present.has(to)));
+      const m = migrateAliases({ favorites: [...favorites],
+        scaletta, recent, edits: songEdits, transpose: transposeMemory },
+        aliases);
+      favorites = new Set(m.favorites); scaletta = m.scaletta;
+      recent = m.recent; songEdits = m.edits;
+      transposeMemory = m.transpose;
+      localStorage.setItem('canti_favorites', JSON.stringify([...favorites]));
+      saveScaletta();
+      localStorage.setItem('canti_recent', JSON.stringify(recent));
+      localStorage.setItem('canti_edits', JSON.stringify(songEdits));
+      localStorage.setItem('canti_transpose', JSON.stringify(transposeMemory));
+      const tot = m.moved.favorites + m.moved.edits + m.moved.scaletta
+        + m.moved.transpose;
+      if (tot) migrationNote = ` ${tot} dati personali migrati dai ` +
+        'doppioni rimossi ai canti tenuti (stelline, modifiche, ' +
+        'scaletta, trasposizioni).';
+      if (m.moved.conflicts) migrationNote +=
+        ` ${m.moved.conflicts} conflitti: tenuta la versione già sul canto tenuto.`;
+    }
     alert(`Canzoniere importato: ${added} canti aggiunti, ` +
-      `${importedSongs.length} importati in totale su questo telefono.`);
+      `${importedSongs.length} importati in totale su questo telefono.` +
+      migrationNote);
     render();
   } catch {
     alert('File non valido: serve un pacchetto canzoniere .json.');
@@ -758,7 +785,7 @@ function render() {
 }
 
 document.querySelector('#credits').textContent =
-  'Libro dei Canti v1.13.6 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
+  'Libro dei Canti v1.13.7 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
   + 'Canti tradizionali e di pubblico dominio; armonizzazioni per chitarra.';
 setNotation(state.notation);
 if ('serviceWorker' in navigator) {

@@ -41,3 +41,28 @@ assert.equal(dirty.prefs.fontScale, 1);
 assert.equal(dirty.prefs.theme, 'pergamena');
 
 console.log('backup.test.mjs: OK');
+
+// Migrazione doppioni: i dati personali sul rimosso passano al tenuto.
+import { migrateAliases } from '../js/backup.js';
+const mig = migrateAliases({
+  favorites: ['rimosso', 'tenuto', 'altro'],
+  scaletta: ['rimosso', 'tenuto'],
+  recent: ['rimosso'],
+  edits: { rimosso: { category: 'Comunione' } },
+  transpose: { rimosso: -2 },
+}, { rimosso: 'tenuto' });
+assert.deepEqual(mig.favorites, ['tenuto', 'altro']);
+assert.deepEqual(mig.scaletta, ['tenuto']);
+assert.deepEqual(mig.recent, ['tenuto']);
+assert.deepEqual(mig.edits, { tenuto: { category: 'Comunione' } });
+assert.deepEqual(mig.transpose, { tenuto: -2 });
+assert.equal(mig.moved.edits, 1);
+// Conflitto: modifica su entrambi, resta quella del tenuto e si conta.
+const conf = migrateAliases({
+  favorites: [], scaletta: [], recent: [],
+  edits: { rimosso: { title: 'Vecchia' }, tenuto: { title: 'Nuova' } },
+  transpose: {},
+}, { rimosso: 'tenuto' });
+assert.deepEqual(conf.edits, { tenuto: { title: 'Nuova' } });
+assert.equal(conf.moved.conflicts, 1);
+console.log('migrateAliases: OK');
