@@ -86,11 +86,13 @@ function applyCustomColors() {
 }
 for (const [id, key] of [['#color-bg', 'bg'], ['#color-text', 'text'],
                          ['#color-chord', 'chord']]) {
-  document.querySelector(id)?.addEventListener('input', (e) => {
+  const save = (e) => {
     customColors[key] = e.target.value;
     localStorage.setItem('canti_custom_colors', JSON.stringify(customColors));
     applyCustomColors();
-  });
+  };
+  document.querySelector(id)?.addEventListener('input', save);
+  document.querySelector(id)?.addEventListener('change', save);
 }
 document.querySelector('#color-reset')?.addEventListener('click', () => {
   for (const k of Object.keys(customColors)) delete customColors[k];
@@ -537,7 +539,7 @@ function render() {
 }
 
 document.querySelector('#credits').textContent =
-  'Libro dei Canti v1.11.8 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
+  'Libro dei Canti v1.11.9 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
   + 'Canti tradizionali e di pubblico dominio; armonizzazioni per chitarra.';
 setNotation(state.notation);
 if ('serviceWorker' in navigator) {
