@@ -12,17 +12,32 @@ export const API_KEY = 'AIzaSyBF8ArzppTeGWWQH_mIvlZIjA-hdExyNVY';
 const SCOPE = 'https://www.googleapis.com/auth/drive.file';
 export const DB_NAME = 'Libro dei Canti — banca dati.json';
 
-const load = (src) => new Promise((res, rej) => {
-  if (document.querySelector(`script[src="${src}"]`)) return res();
-  const s = document.createElement('script');
-  s.src = src; s.onload = res; s.onerror = rej;
-  document.head.append(s);
-});
+const loading = new Map();
+const load = (src) => {
+  if (!loading.has(src)) {
+    loading.set(src, new Promise((res, rej) => {
+      const s = document.createElement('script');
+      s.src = src;
+      s.onload = res;
+      s.onerror = () => { loading.delete(src); s.remove();
+        rej(new Error('Google non raggiungibile')); };
+      document.head.append(s);
+    }));
+  }
+  return loading.get(src);
+};
 
+// L'accesso Google dura circa un'ora e vive solo in memoria. La finestra
+// di accesso si apre solo dopo un tocco: senza, i telefoni la bloccano.
+const GSI = 'https://accounts.google.com/gsi/client';
 let tokenClient = null;
 let accessToken = null;
+let expiresAt = 0;
+const hasToken = () => accessToken !== null && Date.now() < expiresAt;
+
 export async function signIn() {
-  await load('https://accounts.google.com/gsi/client');
+  // Se lo script è già pronto non si aspetta nulla: il tocco vale ancora.
+  if (!globalThis.google?.accounts?.oauth2) await load(GSI);
   if (!tokenClient) {
     tokenClient = google.accounts.oauth2.initTokenClient({
       client_id: CLIENT_ID, scope: SCOPE,
@@ -33,29 +48,76 @@ export async function signIn() {
     tokenClient.callback = (r) => {
       if (r.error) return reject(new Error(r.error));
       accessToken = r.access_token;
+      expiresAt = Date.now() + (Number(r.expires_in || 3600) - 60) * 1000;
+      hideLogin();
       resolve(accessToken);
     };
-    tokenClient.requestAccessToken({ prompt: accessToken ? '' : 'consent' });
+    tokenClient.error_callback = (e) => reject(new Error(
+      e?.type === 'popup_closed' ? 'finestra di accesso chiusa'
+        : 'finestra di accesso bloccata'));
+    tokenClient.requestAccessToken({ prompt: '' });
   });
 }
 
+let loginButton = null;
+function hideLogin() { loginButton?.remove(); }
+function showLogin() {
+  if (typeof window === 'undefined') return;
+  if (!loginButton) {
+    loginButton = document.createElement('button');
+    loginButton.type = 'button';
+    loginButton.className = 'btn no-print';
+    loginButton.style.cssText = 'position:fixed;top:8px;left:50%;'
+      + 'transform:translateX(-50%);z-index:50;white-space:nowrap';
+    loginButton.addEventListener('click', () => {
+      signIn().then(() => document.querySelector('#db-sync').click())
+        .catch((e) => { loginButton.textContent = `⚠️ ${e.message}: riprova`; });
+    });
+  }
+  loginButton.textContent = '☁️ Tocca per sincronizzare';
+  // Con una finestra di dialogo aperta il pulsante va messo al suo interno.
+  (document.querySelector('dialog[open]') ?? document.body).append(loginButton);
+}
+
 async function api(path, options = {}) {
-  if (!accessToken) await signIn();
+  if (!hasToken()) { showLogin(); throw new Error('serve l’accesso Google'); }
   const r = await fetch(`https://www.googleapis.com/${path}`, {
-    ...options,
+    ...options, cache: 'no-store',
     headers: { Authorization: `Bearer ${accessToken}`,
       ...(options.headers ?? {}) },
   });
-  if (r.status === 401) { accessToken = null; return api(path, options); }
+  if (r.status === 401) {
+    accessToken = null; showLogin();
+    throw new Error('accesso Google scaduto');
+  }
   if (!r.ok) throw new Error(`Drive ${r.status}`);
   return r;
+}
+
+// Sincronizza quando si torna sull'app o torna la rete.
+if (typeof window !== 'undefined') {
+  const online = () => localStorage.getItem('canti_db_mode') === 'online'
+    && localStorage.getItem('canti_db_file');
+  const resume = () => {
+    if (document.visibilityState !== 'visible' || !online()) return;
+    document.querySelector('#db-sync')?.click();
+  };
+  document.addEventListener('visibilitychange', resume);
+  window.addEventListener('online', resume);
+  document.querySelector('#db-local')?.addEventListener('click', hideLogin);
+  document.querySelector('#db-disconnect')?.addEventListener('click', () => {
+    if (!online()) hideLogin(); });
+  // Script di Google pronto prima del primo tocco.
+  if (localStorage.getItem('canti_db_mode') !== 'local') {
+    load(GSI).catch(() => {});
+  }
 }
 
 // Picker: l'amico sceglie una volta il file condiviso da Antonio.
 export async function pickFile() {
   await load('https://apis.google.com/js/api.js');
   await new Promise((res) => gapi.load('picker', res));
-  if (!accessToken) await signIn();
+  if (!hasToken()) await signIn();
   return new Promise((resolve) => {
     const view = new google.picker.DocsView()
       .setMimeTypes('application/json').setIncludeFolders(false);
@@ -135,6 +197,12 @@ export async function syncNow({ fileId, baseSongs, entries, outbox,
     .map(({ type, ...data }) => newEntry(type, data, author));
   if (seeds.length) merged = mergeEntries(merged, seeds);
   const effectiveBase = remote?.baseSongs ?? baseSongs;
+  // I canzonieri importati solo su questo telefono restano sul telefono:
+  // non vanno nel file condiviso e la sincronizzazione non li cancella.
+  const withLocal = (shared) => {
+    const ids = new Set(shared.map((s) => s.id));
+    return [...shared, ...(baseSongs ?? []).filter((s) => !ids.has(s.id))];
+  };
   const applied = applyEntries(effectiveBase, merged, favorites);
   const mine = [...stillOut, ...seeds];
   let id = fileId;
@@ -150,10 +218,10 @@ export async function syncNow({ fileId, baseSongs, entries, outbox,
       const again = mergeEntries(check.entries ?? [], missing);
       await uploadDb(id, { ...check, entries: again });
       const againBase = check.baseSongs ?? effectiveBase;
-      return { fileId: id, baseSongs: againBase, entries: again,
+      return { fileId: id, baseSongs: withLocal(againBase), entries: again,
         outbox: missing, ...applyEntries(againBase, again, favorites) };
     }
   }
-  return { fileId: id, baseSongs: effectiveBase, entries: merged,
+  return { fileId: id, baseSongs: withLocal(effectiveBase), entries: merged,
     outbox: [], ...applied };
 }
