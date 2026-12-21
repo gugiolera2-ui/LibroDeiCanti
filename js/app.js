@@ -22,7 +22,7 @@ const allSongs = () => [...SONGS, ...importedSongs]
   .map((s) => (songEdits[s.id] ? { ...s, ...songEdits[s.id] } : s));
 const state = {
   notation: localStorage.getItem('canti_notation') ?? 'it',
-  query: '', category: 'all', songId: null, transpose: 0, fontScale: Number(localStorage.getItem('canti_font') ?? 1) || 1,
+  query: '', category: 'all', view: 'home', songId: null, transpose: 0, fontScale: Number(localStorage.getItem('canti_font') ?? 1) || 1,
   theme: localStorage.getItem('canti_theme') ?? 'pergamena', page: 0,
 };
 
@@ -205,17 +205,92 @@ document.querySelector('#reset-key').addEventListener('click', () => {
 });
 document.querySelector('#print-song').addEventListener('click', () => window.print());
 
+const LITURGICAL_ORDER = ['Ingresso','Atto penitenziale','Gloria','Salmi',
+  'Acclamazione al Vangelo','Offertorio','Dossologia','Santo',
+  'Scambio della pace','Agnello di Dio','Comunione','Finale',
+  'Canti a Maria','Avvento e Natale','Quaresima e Pasqua','Ordinario',
+  'Matrimonio','Canti per bambini'];
+const GENERIC = new Set(['Canti vari','Canti per la liturgia']);
+function cats(song) {
+  return String(song.category ?? '').split(',')
+    .map((c) => c.trim() === 'Avvento' ? 'Avvento e Natale' : c.trim())
+    .filter(Boolean);
+}
+function songRow(song) {
+  return `<button type="button" class="song-row" data-song="${esc(song.id)}">
+    <span><b>${esc(song.title)}</b><br>
+      <span class="muted">${esc(cats(song).join(' · '))} · ${esc(song.author)}</span></span>
+    <span class="fav" data-fav="${esc(song.id)}" title="Preferito">${favorites.has(song.id) ? '⭐' : '☆'}</span>
+    <span class="tag">${esc(keyName(keyPc(song.key), isMinorKey(song.key), state.notation))}</span>
+  </button>`;
+}
+function wireRows(rerender) {
+  view.querySelectorAll('[data-fav]').forEach((star) =>
+    star.addEventListener('click', (e) => {
+      e.stopPropagation(); toggleFavorite(star.dataset.fav); rerender();
+    }));
+  view.querySelectorAll('[data-song]').forEach((button) =>
+    button.addEventListener('click', () => {
+      state.songId = button.dataset.song; state.transpose = 0; render();
+      window.scrollTo(0, 0);
+    }));
+}
+function renderHome() {
+  document.body.classList.remove('song-open');
+  const songs = allSongs();
+  const favs = songs.filter((x) => favorites.has(x.id));
+  const groups = [];
+  for (const cat of LITURGICAL_ORDER) {
+    const inCat = favs.filter((x) => cats(x).includes(cat));
+    if (inCat.length) groups.push([cat, inCat]);
+  }
+  const others = favs.filter((x) => !cats(x).some((c) => LITURGICAL_ORDER.includes(c)));
+  if (others.length) groups.push(['Altri preferiti', others]);
+  const counts = new Map();
+  for (const song of songs) for (const c of cats(song)) {
+    counts.set(c, (counts.get(c) ?? 0) + 1);
+  }
+  const sections = [...counts.entries()].sort((a, b) => {
+    const ia = LITURGICAL_ORDER.indexOf(a[0]);
+    const ib = LITURGICAL_ORDER.indexOf(b[0]);
+    return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib) || a[0].localeCompare(b[0]);
+  });
+  view.innerHTML = `
+    <div class="filters">
+      <input id="search" type="search" placeholder="Cerca un canto…" value="${esc(state.query)}">
+    </div>
+    ${favs.length ? `<h3>⭐ Preferiti per parte della Messa</h3>
+      ${groups.map(([cat, list]) => `<h4>${esc(cat)}</h4>${list.map(songRow).join('')}`).join('')}`
+      : '<p class="muted">Metti una stellina ☆ ai canti che usi: qui li ritrovi raggruppati per parte della Messa.</p>'}
+    <h3>📚 Sezioni</h3>
+    ${sections.map(([c, n]) => `<button type="button" class="song-row" data-section="${esc(c)}">
+      <span><b>${esc(c)}</b></span><span class="tag">${n}</span></button>`).join('')}
+    <button type="button" class="song-row" data-section="all">
+      <span><b>Tutti i canti</b></span><span class="tag">${songs.length}</span></button>`;
+  view.querySelector('#go-home').addEventListener('click', () => {
+    state.view = 'home'; state.query = ''; renderHome();
+  });
+  view.querySelector('#search').addEventListener('input', (e) => {
+    state.query = e.target.value;
+    if (state.query) { state.view = 'list'; state.category = 'all'; renderList(); }
+  });
+  view.querySelectorAll('[data-section]').forEach((b) =>
+    b.addEventListener('click', () => {
+      state.category = b.dataset.section; state.view = 'list'; renderList();
+    }));
+  wireRows(renderHome);
+}
 function renderList() {
   document.body.classList.remove('song-open');
-  const categories = [...new Set(allSongs().map((s) => s.category))].sort();
+  const categories = [...new Set(allSongs().flatMap(cats))].sort();
   const query = state.query.toLowerCase();
   const results = allSongs().filter((song) =>
     (state.category === 'all' || (state.category === '⭐ Preferiti'
-      ? favorites.has(song.id) : song.category === state.category))
+      ? favorites.has(song.id) : cats(song).includes(state.category)))
     && (!query || song.title.toLowerCase().includes(query)
       || song.body.toLowerCase().includes(query)));
   view.innerHTML = `
-    <p class="muted">${allSongs().length} canti con accordi per chitarra.
+    <button type="button" class="btn" id="go-home">🏠 Home</button><p class="muted">${allSongs().length} canti con accordi per chitarra.
       Ogni canto si traspone in qualsiasi tonalità e gli accordi si
       ricodificano su tutto il testo.</p>
     <div class="filters">
@@ -431,11 +506,11 @@ function setupPinch() {
 
 function render() {
   const song = allSongs().find((s) => s.id === state.songId);
-  if (song) renderSong(song); else renderList();
+  if (song) renderSong(song); else if (state.view === 'home') renderHome(); else renderList();
 }
 
 document.querySelector('#credits').textContent =
-  'Libro dei Canti v1.10.3 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
+  'Libro dei Canti v1.11.0 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
   + 'Canti tradizionali e di pubblico dominio; armonizzazioni per chitarra.';
 setNotation(state.notation);
 if ('serviceWorker' in navigator) {
