@@ -2,6 +2,7 @@
 import { SONGS } from './songs.js';
 import {
   capoSuggestion, isMinorKey, keyName, keyPc, transposeChord, parseChord, transposeFreeChordLine, unwrapBracketAnnotations } from './chords.js';
+import { backupCounts, buildBackup, parseBackup } from './backup.js';
 
 const view = document.querySelector('#view');
 // Canti importati da pacchetti privati: vivono solo su questo telefono.
@@ -230,12 +231,77 @@ document.querySelector('#edit-reset').addEventListener('click', () => {
   render();
 });
 document.querySelector('#edit-close').addEventListener('click', () => editDialog.close());
+// Backup personale: esporta/ripristina tutto ciò che vive solo qui.
+function currentBackup() {
+  return buildBackup({
+    imported: importedSongs, edits: songEdits, favorites: [...favorites],
+    scaletta, recent,
+    prefs: { notation: state.notation, theme: state.theme,
+      fontScale: state.fontScale, customColors },
+  });
+}
+function restoreBackup(backup) {
+  const c = backupCounts(backup);
+  const when = backup.exportedAt ? ` del ${backup.exportedAt.slice(0, 10)}` : '';
+  if (!confirm(`Ripristinare il backup${when}? Sostituisce i dati attuali ` +
+      `su questo telefono: ${c.imported} canti importati, ${c.favorites} ` +
+      `stelline, ${c.edits} modifiche, scaletta di ${c.scaletta} canti.`)) return false;
+  importedSongs = backup.imported;
+  songEdits = backup.edits;
+  favorites = new Set(backup.favorites);
+  scaletta = backup.scaletta;
+  recent = backup.recent;
+  localStorage.setItem('canti_imported', JSON.stringify(importedSongs));
+  localStorage.setItem('canti_edits', JSON.stringify(songEdits));
+  localStorage.setItem('canti_favorites', JSON.stringify([...favorites]));
+  saveScaletta();
+  localStorage.setItem('canti_recent', JSON.stringify(recent));
+  state.fontScale = Math.max(.8, Math.min(2, backup.prefs.fontScale));
+  localStorage.setItem('canti_font', String(state.fontScale));
+  for (const k of Object.keys(customColors)) delete customColors[k];
+  Object.assign(customColors, backup.prefs.customColors);
+  if (Object.keys(customColors).length) {
+    localStorage.setItem('canti_custom_colors', JSON.stringify(customColors));
+  } else localStorage.removeItem('canti_custom_colors');
+  setTheme(backup.prefs.theme, true);
+  applyCustomColors();
+  setNotation(backup.prefs.notation);
+  state.view = 'home'; state.songId = null; state.query = '';
+  render();
+  alert('Backup ripristinato: stelline, modifiche, scaletta e canti importati sono di nuovo al loro posto.');
+  return true;
+}
+document.querySelector('#export-backup')?.addEventListener('click', () => {
+  const blob = new Blob([JSON.stringify(currentBackup())],
+    { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `libro-dei-canti-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+document.querySelector('#restore-backup')?.addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  try {
+    const backup = parseBackup(JSON.parse(await file.text()));
+    if (!backup) throw new Error('formato');
+    restoreBackup(backup);
+  } catch {
+    alert('File non valido: serve un backup del Libro dei Canti (.json).');
+  }
+  e.target.value = '';
+});
 // Importa canzoniere privato (file JSON consegnato da Muse).
 document.querySelector('#import-pack')?.addEventListener('change', async (e) => {
   const file = e.target.files[0];
   if (!file) return;
   try {
     const pack = JSON.parse(await file.text());
+    // Se per sbaglio si sceglie un backup da qui, lo si ripristina
+    // invece di rispondere "file non valido".
+    const backup = parseBackup(pack);
+    if (backup) { restoreBackup(backup); e.target.value = ''; return; }
     const songs = Array.isArray(pack) ? pack : pack.songs;
     if (!Array.isArray(songs)) throw new Error('formato');
     const known = new Set(importedSongs.map((x) => x.id));
@@ -640,7 +706,7 @@ function render() {
 }
 
 document.querySelector('#credits').textContent =
-  'Libro dei Canti v1.12.5 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
+  'Libro dei Canti v1.12.6 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
   + 'Canti tradizionali e di pubblico dominio; armonizzazioni per chitarra.';
 setNotation(state.notation);
 if ('serviceWorker' in navigator) {
