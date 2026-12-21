@@ -347,6 +347,25 @@ view.querySelector('#search').addEventListener('input', (e) => {
 }
 
 function renderLine(line, semitones, targetKeyPc, minor = false) {
+  // Introduzioni/finali con accordi in testo libero: "Int.: Fa Do Re-7"
+  // devono trasporre insieme agli altri accordi.
+  const intro = line.match(/^(\s*(?:int\.?|intro|introduzione|finale|interludio)\s*[:\-]?\s*)(.+)$/i);
+  if (intro && !line.includes('[')) {
+    const tokens = intro[2].split(/(\s+|,)/);
+    let chords = 0;
+    const html = tokens.map((tok) => {
+      const norm = tok.replace(/^(Do|Re|Mi|Fa|Sol|La|Si|DO|RE|MI|FA|SOL|LA|SI)(#|b)?-/, (m, r, a) =>
+        r[0].toUpperCase() + r.slice(1).toLowerCase() + (a ?? '') + 'm');
+      const up = norm.replace(/^(DO|RE|MI|FA|SOL|LA|SI)/, (r) =>
+        r[0] + r.slice(1).toLowerCase());
+      if (parseChord(up) && /^(Do|Re|Mi|Fa|Sol|La|Si)/.test(up)) {
+        chords += 1;
+        return `<span class="chord">${esc(transposeChord(up, semitones, state.notation, targetKeyPc, minor))}</span>`;
+      }
+      return esc(tok);
+    }).join('');
+    if (chords >= 2) return `<p class="song-line">${esc(intro[1])}${html}</p>`;
+  }
   if (/^(\[[^\]]+\]\s*)+$/.test(line.trim())) {
     return [...line.matchAll(/\[([^\]]+)\]/g)]
       .map((m) => `<span class="chord">${esc(transposeChord(m[1], semitones, state.notation, targetKeyPc, minor))}</span>`)
@@ -524,7 +543,7 @@ function render() {
 }
 
 document.querySelector('#credits').textContent =
-  'Libro dei Canti v1.11.4 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
+  'Libro dei Canti v1.11.5 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
   + 'Canti tradizionali e di pubblico dominio; armonizzazioni per chitarra.';
 setNotation(state.notation);
 if ('serviceWorker' in navigator) {
