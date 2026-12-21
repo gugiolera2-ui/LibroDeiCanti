@@ -181,3 +181,6 @@ body.song-open main { padding: 0; }
 .fav-group summary::-webkit-details-marker { display: none; }
 .fav-group summary::after { content: '›'; color: var(--muted); }
 .fav-group[open] summary::after { content: '⌄'; }
+.filters { grid-template-columns: 1fr; }
+@media (min-width: 560px) { .filters { grid-template-columns: 1fr 180px; } }
+.letter { margin: 14px 0 4px; color: var(--muted); }

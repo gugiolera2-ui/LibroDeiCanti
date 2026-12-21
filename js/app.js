@@ -17,6 +17,9 @@ catch { favorites = new Set(); }
 let scaletta = [];
 try { scaletta = JSON.parse(localStorage.getItem('canti_scaletta') ?? '[]'); }
 catch { scaletta = []; }
+let recent = [];
+try { recent = JSON.parse(localStorage.getItem('canti_recent') ?? '[]'); }
+catch { recent = []; }
 function saveScaletta() {
   localStorage.setItem('canti_scaletta', JSON.stringify(scaletta));
 }
@@ -179,7 +182,10 @@ document.addEventListener('click', (e) => {
   }
   const songBtn = e.target.closest('[data-song]');
   if (songBtn && !e.target.closest('[data-fav]') && !e.target.closest('[data-scaletta-remove]')) {
-    state.songId = songBtn.dataset.song; state.transpose = 0; render();
+    state.songId = songBtn.dataset.song; state.transpose = 0;
+    recent = [state.songId, ...recent.filter((x) => x !== state.songId)].slice(0, 8);
+    localStorage.setItem('canti_recent', JSON.stringify(recent));
+    render();
     window.scrollTo(0, 0); return;
   }
   if (e.target.id === 'edit-song') openEditor();
@@ -316,6 +322,8 @@ function renderHome() {
     <div class="filters">
       <input id="search" type="search" placeholder="Cerca un canto…" value="${esc(state.query)}">
     </div>
+    ${recent.length ? `<h3>🕘 Ultimi aperti</h3>
+      ${recent.map((id) => songs.find((x) => x.id === id)).filter(Boolean).map(songRow).join('')}` : ''}
     ${scaletta.length ? `<h3>📋 Scaletta della celebrazione</h3>
       ${scaletta.map((id) => songs.find((x) => x.id === id)).filter(Boolean)
         .map((song, i) => `<button type="button" class="song-row" data-song="${esc(song.id)}">
@@ -345,12 +353,23 @@ function renderHome() {
 function renderList() {
   document.body.classList.remove('song-open');
   const categories = [...new Set(allSongs().flatMap(cats))].sort();
-  const query = state.query.toLowerCase();
-  const results = allSongs().filter((song) =>
-    (state.category === 'all' || (state.category === '⭐ Preferiti'
-      ? favorites.has(song.id) : cats(song).includes(state.category)))
-    && (!query || song.title.toLowerCase().includes(query)
-      || song.body.toLowerCase().includes(query)));
+  const norm = (t) => t.toLowerCase().normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '').replace(/['’]/g, ' ');
+  const query = norm(state.query).trim();
+  const inCat = (song) => state.category === 'all'
+    || (state.category === '⭐ Preferiti'
+      ? favorites.has(song.id) : cats(song).includes(state.category));
+  const score = (song) => {
+    if (!query) return 1;
+    const title = norm(song.title);
+    if (title.includes(query)) return 3;
+    if (query.split(/\s+/).every((w) => title.includes(w))) return 2;
+    return norm(song.body).includes(query) ? 1 : 0;
+  };
+  const results = allSongs().filter(inCat)
+    .map((song) => [score(song), song]).filter(([n]) => n > 0)
+    .sort((a, b) => b[0] - a[0] || a[1].title.localeCompare(b[1].title))
+    .map(([, song]) => song);
   view.innerHTML = `
     <button type="button" class="btn" id="go-home">🏠 Home</button><p class="muted">${allSongs().length} canti con accordi per chitarra.
       Ogni canto si traspone in qualsiasi tonalità e gli accordi si
@@ -364,7 +383,9 @@ function renderList() {
         ${categories.map((c) => `<option ${state.category === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}
       </select>
     </div>
-    ${results.map((song) => `
+    ${results.map((song, i) => `${!query && (i === 0
+        || norm(results[i - 1].title)[0] !== norm(song.title)[0])
+        ? `<h4 class="letter">${esc(norm(song.title)[0].toUpperCase())}</h4>` : ''}
       <button type="button" class="song-row" data-song="${esc(song.id)}">
         <span><b>${esc(song.title)}</b><br>
           <span class="muted">${esc(song.category)} · ${esc(song.author)}</span></span>
@@ -600,7 +621,7 @@ function render() {
 }
 
 document.querySelector('#credits').textContent =
-  'Libro dei Canti v1.12.1 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
+  'Libro dei Canti v1.12.2 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
   + 'Canti tradizionali e di pubblico dominio; armonizzazioni per chitarra.';
 setNotation(state.notation);
 if ('serviceWorker' in navigator) {
