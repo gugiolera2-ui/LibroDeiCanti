@@ -1,7 +1,7 @@
 // Libro dei Canti — testi con accordi, trasposizione e notazione IT/INT.
 import { SONGS } from './songs.js';
 import {
-  capoSuggestion, isMinorKey, keyName, keyPc, transposeChord, parseChord, transposeFreeChordLine } from './chords.js';
+  capoSuggestion, isMinorKey, keyName, keyPc, transposeChord, parseChord, transposeFreeChordLine, unwrapBracketAnnotations } from './chords.js';
 
 const view = document.querySelector('#view');
 // Canti importati da pacchetti privati: vivono solo su questo telefono.
@@ -346,7 +346,8 @@ view.querySelector('#search').addEventListener('input', (e) => {
     }));
 }
 
-function renderLine(line, semitones, targetKeyPc, minor = false) {
+function renderLine(rawLine, semitones, targetKeyPc, minor = false) {
+  const line = unwrapBracketAnnotations(rawLine);
   // Accordi in testo libero (introduzioni, finali, righe di soli
   // accordi): si colorano e vengono trasposti con tutto il canto.
   const free = transposeFreeChordLine(
@@ -355,6 +356,9 @@ function renderLine(line, semitones, targetKeyPc, minor = false) {
     const html = free.map((seg) => (seg.chord
       ? `<span class="chord">${esc(seg.text)}</span>` : esc(seg.text))).join('');
     return `<p class="song-line">${html}</p>`;
+  }
+  if (!line.includes('[') && line !== rawLine) {
+    return `<p class="song-line">${esc(line.trim())}</p>`;
   }
   if (/^(\[[^\]]+\]\s*)+$/.test(line.trim())) {
     return [...line.matchAll(/\[([^\]]+)\]/g)]
@@ -533,7 +537,7 @@ function render() {
 }
 
 document.querySelector('#credits').textContent =
-  'Libro dei Canti v1.11.7 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
+  'Libro dei Canti v1.11.8 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
   + 'Canti tradizionali e di pubblico dominio; armonizzazioni per chitarra.';
 setNotation(state.notation);
 if ('serviceWorker' in navigator) {

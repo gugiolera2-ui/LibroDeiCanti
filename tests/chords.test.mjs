@@ -67,3 +67,39 @@ test('accordi liberi: introduzioni, finali e righe di soli accordi', () => {
   assert.equal(freeText('Fin. non ci lascia mai'), null);
   assert.equal(freeText('E sia la pace, e sia la gioia'), null);
 });
+
+import { unwrapBracketAnnotations } from '../js/chords.js';
+
+test('parentesi non-accordo: intro/fine, sequenze, annotazioni', () => {
+  // Intera introduzione/finale tra parentesi: sciolta, poi gli
+  // accordi liberi la riconoscono e la trasposono.
+  assert.equal(unwrapBracketAnnotations('[INTRO: SOL RE DO]'), 'INTRO: SOL RE DO');
+  assert.equal(freeText(unwrapBracketAnnotations('[INTRO: SOL RE DO]')),
+    'INTRO: La Mi Re');
+  assert.equal(freeText(unwrapBracketAnnotations('[FINE: SOL]')), 'FINE: La');
+  assert.equal(freeText(unwrapBracketAnnotations('[DO RE]')), 'Re Mi');
+  assert.equal(freeText(unwrapBracketAnnotations('[ Mi- La Re ]')), 'Fa#m Si Mi');
+  // In mezzo a una riga di accordi liberi.
+  assert.equal(
+    freeText(unwrapBracketAnnotations('RE SOL [FINE: DO]')), 'Mi La FINE: Re');
+  assert.equal(
+    freeText(unwrapBracketAnnotations('DO SOL [1°: FA- FA SOL]')),
+    'Re La 1°: Solm Sol La');
+  // Parentesi sbilanciate tra righe vicine.
+  assert.equal(freeText(unwrapBracketAnnotations('[INTRO: SOL RE')),
+    'INTRO: La Mi');
+  assert.equal(freeText(unwrapBracketAnnotations('MI- LA- RE7]')),
+    'Fa#m Sim Mi7');
+  // Annotazioni: testo pulito, niente parentesi.
+  assert.equal(unwrapBracketAnnotations('[SOLISTA:]  [CORO:]'), 'SOLISTA:  CORO:');
+  assert.equal(unwrapBracketAnnotations('[2 VOLTE IL PRIMO RIT.]'),
+    '2 VOLTE IL PRIMO RIT.');
+  // Accordi maiuscoli normalizzati; accordi ancorati intatti.
+  assert.equal(unwrapBracketAnnotations('[MI]pace [RE7]a voi'), '[Mi]pace [Re7]a voi');
+  assert.equal(unwrapBracketAnnotations('Rit.: [Re]Alleluia [La]oh'),
+    'Rit.: [Re]Alleluia [La]oh');
+  // Sequenza in mezzo al verso: singoli accordi tra parentesi.
+  assert.equal(
+    unwrapBracketAnnotations('[Fa]luce [BRIDGE: DO SOL]'),
+    '[Fa]luce BRIDGE: [Do] [Sol]');
+});

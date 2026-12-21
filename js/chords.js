@@ -90,7 +90,11 @@ export function capoSuggestion(targetPc, minor) {
  * Restituisce segmenti [{text, chord}] già trasposti, oppure null
  * se la riga non è una riga di accordi liberi (testo normale).
  */
-const FREE_LABEL = /^(\s*(?:int\.?|intro|introduzione|finale|fin\.?|interludio|strum\.?|strumentale|stacco|riff|assolo|ponte|bridge|musicale|muto|oppure)\b\s*(?:con chitarra)?\s*[:\-]?\s*)(.*)$/i;
+const FREE_LABEL = /^(\s*(?:int\.?|intro|introduzione|finale|fine|fin\.?|interludio|strum\.?|strumentale|stacco|riff|assolo|ponte|bridge|musicale|muto|oppure|versetto recitato|versetto|recitato|solista|coro)\b\s*(?:con chitarra)?\s*[:\-]?\s*)(.*)$/i;
+// Etichette che possono comparire anche in mezzo a una riga di accordi
+// liberi ("… RE SOL FINE: DO", "… DO 1°: FA- FA SOL"): neutre, non
+// trasformano la riga in testo normale.
+const FREE_INLINE_LABEL = /^(?:intro|introduzione|int\.?|fine|finale|fin\.?|bridge|ponte|interludio|strum\.?|strumentale|stacco|riff|assolo|versetto|recitato|solista|coro|rit\.?|ritornello|strofa|prima|seconda|ultima|volta|volte|due|ripete|rip\.?|segue|poi|inizio|cappella|canone|parlato|uomini|donne|coda|\d+°):?$/i;
 const FREE_ROOT = '(?:Do|Re|Mi|Fa|Sol|La|Si|C|D|E|F|G|A|B)';
 const FREE_CHORD = new RegExp(
   `^(${FREE_ROOT})(#|b)?(-|m|min|maj|dim|aug)?(\\d{0,2})(\\+|sus[24]?|add\\d+|°)?(\\([^)]*\\))?` +
@@ -159,8 +163,8 @@ export function transposeFreeChordLine(line, semitones, notation = 'it', targetK
         continue;
       }
     }
-    if (/^\(?(?:x\d+|\d+v|\d+°)\)?$/i.test(tok)) {
-      segments.push({ text: tok, chord: false }); continue; // (x2), 2v: neutri
+    if (/^\(?(?:x\d+|\d+v|\d+°)\)?$/i.test(tok) || tok === '+' || FREE_INLINE_LABEL.test(tok)) {
+      segments.push({ text: tok, chord: false }); continue; // (x2), 2v, FINE:: neutri
     }
     const parts = tok.match(/^([(\[]*)(.+?)([)\].,;:!?]*)$/);
     const transposed = parts
@@ -189,4 +193,71 @@ export function transposeFreeChordLine(line, semitones, notation = 'it', targetK
   if (others) return null;
   if (chords >= 2 || markedSingle) return segments;
   return null;
+}
+
+/**
+ * Nei canzonieri importati le parentesi quadre non contengono sempre
+ * un singolo accordo ancorato alla sillaba. Ci sono anche:
+ * - intere introduzioni/finali: "[INTRO: SOL RE DO]", "[FINE: SOL]";
+ * - più accordi in una parentesi: "[DO RE]";
+ * - annotazioni: "[SOLISTA:]", "[2 VOLTE IL PRIMO RIT.]";
+ * - accordi maiuscoli: "[MI]", "[RE7]" (il motore li vuole "Mi", "Re7");
+ * - parentesi aperte su una riga e chiuse sulla successiva.
+ * Senza trattamento vengono stampate tali e quali o come un unico
+ * accordo finto che non si traspone. Qui le parentesi "non-accordo"
+ * vengono sciolte: la riga risultante passa poi dal riconoscimento
+ * degli accordi liberi (o resta testo, se è un'annotazione). Se la
+ * riga contiene già accordi ancorati validi, le sequenze dentro le
+ * parentesi diventano singoli accordi tra parentesi, così si
+ * colorano e si trasposono anche in mezzo al verso.
+ */
+function singleBracketChord(content) {
+  const text = content.trim();
+  if (!text || /\s/.test(text)) return null;
+  return transposeFreeToken(text, 0, 'it', null, false);
+}
+
+// "[INTRO: SOL RE]" -> { label: 'INTRO:', chords: ['Sol','Re'] }
+// "[DO RE]" -> { label: '', chords: [...] }; null se non è una
+// sequenza di accordi (annotazione testuale).
+function bracketChordSequence(content) {
+  const text = content.trim();
+  const labelMatch = text.match(/^([A-Za-zÀ-ÿ°0-9 .']{1,24}:)\s*(.*)$/);
+  const label = labelMatch ? labelMatch[1] : '';
+  const rest = labelMatch ? labelMatch[2] : text;
+  const tokens = rest.split(/\s+/).filter(Boolean);
+  if (!tokens.length) return null;
+  const chords = [];
+  for (const tok of tokens) {
+    if (/^(?:\+|x\d+|\d+v)$/i.test(tok)) { chords.push(tok); continue; }
+    const chord = transposeFreeToken(tok.replace(/[.,;]+$/, ''), 0, 'it', null, false);
+    if (!chord) return null;
+    chords.push(chord);
+  }
+  return { label, chords };
+}
+
+export function unwrapBracketAnnotations(line) {
+  let text = String(line);
+  // Parentesi sbilanciate (aperte/chiuse sulla riga vicina): via il
+  // segno rimasto, il contenuto si giudica come gli altri casi.
+  if ((text.match(/\[/g) ?? []).length !== (text.match(/\]/g) ?? []).length) {
+    text = text.replace(/^\s*\[/, '').replace(/\]\s*$/, '');
+  }
+  const groups = [...text.matchAll(/\[([^\]]+)\]/g)];
+  if (!groups.length) return text;
+  const hasAnchored = groups.some((g) => singleBracketChord(g[1]));
+  return text.replace(/\[([^\]]+)\]/g, (whole, content) => {
+    const single = singleBracketChord(content);
+    if (single) return `[${single}]`; // normalizza "[MI]" -> "[Mi]"
+    const seq = bracketChordSequence(content);
+    if (seq && hasAnchored) {
+      const bracketed = seq.chords
+        .map((c) => (/^(?:\+|x\d+|\d+v)$/i.test(c) ? c : `[${c}]`)).join(' ');
+      return seq.label ? `${seq.label} ${bracketed}` : bracketed;
+    }
+    // Senza accordi ancorati: sciogli in testo libero, ci pensa
+    // transposeFreeChordLine a riconoscere etichetta e accordi.
+    return content.trim();
+  });
 }
