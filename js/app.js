@@ -39,7 +39,11 @@ function toggleFavorite(id) {
   if (favorites.has(id)) favorites.delete(id); else favorites.add(id);
   localStorage.setItem('canti_favorites', JSON.stringify([...favorites]));
 }
+let hiddenSongs = new Set();
+try { hiddenSongs = new Set(JSON.parse(localStorage.getItem('canti_hidden') ?? '[]')); }
+catch { hiddenSongs = new Set(); }
 const allSongs = () => [...SONGS, ...importedSongs]
+  .filter((s) => !hiddenSongs.has(s.id))
   .map((s) => (songEdits[s.id] ? { ...s, ...songEdits[s.id] } : s));
 const state = {
   notation: localStorage.getItem('canti_notation') ?? 'it',
@@ -239,6 +243,12 @@ document.querySelector('#edit-validate').addEventListener('click', () => {
     document.querySelector('#edit-body').value);
   document.querySelector('#edit-errors').textContent =
     errors.length ? '⚠️ ' + errors.join(' ') : '✓ Tutto valido: accordi riconosciuti, parentesi bilanciate.';
+});
+document.querySelector('#edit-hide').addEventListener('click', () => {
+  if (!confirm('Nascondere questo canto dagli elenchi? Potrai farlo ricomparire dal backup o cancellando i dati.')) return;
+  hiddenSongs.add(state.songId);
+  localStorage.setItem('canti_hidden', JSON.stringify([...hiddenSongs]));
+  editDialog.close(); state.songId = null; state.view = 'home'; render();
 });
 document.querySelector('#edit-save').addEventListener('click', () => {
   const title = document.querySelector('#edit-title').value;
@@ -748,7 +758,7 @@ function render() {
 }
 
 document.querySelector('#credits').textContent =
-  'Libro dei Canti v1.13.5 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
+  'Libro dei Canti v1.13.6 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
   + 'Canti tradizionali e di pubblico dominio; armonizzazioni per chitarra.';
 setNotation(state.notation);
 if ('serviceWorker' in navigator) {
