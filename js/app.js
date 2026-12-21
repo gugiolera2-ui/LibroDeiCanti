@@ -4,6 +4,8 @@ import {
   capoSuggestion, isMinorKey, keyName, keyPc, transposeChord, parseChord, transposeFreeChordLine, unwrapBracketAnnotations } from './chords.js';
 import { backupCounts, buildBackup, migrateAliases, parseBackup } from './backup.js';
 import { newEntry, pickFile, signIn, syncNow } from './drive.js';
+import { addedSongs, deriveEdits, deriveFavorites, mergeEntries,
+  seedDescriptors } from './sync.js';
 
 const view = document.querySelector('#view');
 // Canti importati da pacchetti privati: vivono solo su questo telefono.
@@ -39,7 +41,7 @@ function nextInScaletta(id) {
 function toggleFavorite(id) {
   if (favorites.has(id)) favorites.delete(id); else favorites.add(id);
   localStorage.setItem('canti_favorites', JSON.stringify([...favorites]));
-  queueShared(newEntry('favorite', { songId: id, value: favorites.has(id) }, authorName()));
+  queueShared('favorite', { songId: id, value: favorites.has(id) });
 }
 let hiddenSongs = new Set();
 try { hiddenSongs = new Set(JSON.parse(localStorage.getItem('canti_hidden') ?? '[]')); }
@@ -264,14 +266,26 @@ document.querySelector('#edit-save').addEventListener('click', () => {
   }
   songEdits[state.songId] = { title, category, key, body };
   localStorage.setItem('canti_edits', JSON.stringify(songEdits));
-  queueShared(newEntry('edit', { songId: state.songId,
-    patch: { title, category, key, body }, base: dbEntries.length }, authorName()));
+  queueShared('edit', { songId: state.songId,
+    patch: { title, category, key, body }, base: dbEntries.length });
   editDialog.close();
   render();
 });
 document.querySelector('#edit-reset').addEventListener('click', () => {
-  delete songEdits[state.songId];
+  const id = state.songId;
+  // Originale grezzo: i 24 pubblici da SONGS, gli importati dalla base
+  // (che resta grezza anche online: le modifiche stanno nel registro).
+  const original = SONGS.find((x) => x.id === id)
+    ?? importedSongs.find((x) => x.id === id);
+  delete songEdits[id];
   localStorage.setItem('canti_edits', JSON.stringify(songEdits));
+  // Online il ripristino va condiviso, altrimenti la modifica nel
+  // registro resta e alla sincronizzazione successiva ritorna.
+  if (original) {
+    queueShared('edit', { songId: id, base: dbEntries.length,
+      patch: { title: original.title, category: original.category,
+        key: original.key, body: original.body } });
+  }
   editDialog.close();
   render();
 });
@@ -789,9 +803,14 @@ function render() {
 }
 
 document.querySelector('#credits').textContent =
-  'Libro dei Canti v1.14.0 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
+  'Libro dei Canti v1.14.1 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
   + 'Canti tradizionali e di pubblico dominio; armonizzazioni per chitarra.';
 // --- Banca dati Locale/Online ---
+// Il modo Online si salva solo dopo un collegamento riuscito: se il
+// login fallisce o la scelta del file viene annullata si resta nel modo
+// precedente e non viene creato nessun file. Online senza file
+// collegato (stato possibile da v1.14.0) non crea nulla da solo:
+// invita a collegarsi da ⚙️.
 let dbMode = localStorage.getItem('canti_db_mode');
 let dbFileId = localStorage.getItem('canti_db_file');
 let dbEntries = []; let dbOutbox = [];
@@ -807,63 +826,196 @@ function saveDbState() {
   localStorage.setItem('canti_db_entries', JSON.stringify(dbEntries));
   localStorage.setItem('canti_db_outbox', JSON.stringify(dbOutbox));
   if (dbFileId) localStorage.setItem('canti_db_file', dbFileId);
-}
-function queueShared(entry) {
-  if (dbMode !== 'online') return;
-  dbEntries.push(entry); dbOutbox.push(entry); saveDbState();
-  syncOnline().catch(() => {}); // offline: resta in coda
+  else localStorage.removeItem('canti_db_file');
 }
 function dbStatus(msg) {
   const el = document.querySelector('#db-status');
   if (el) el.textContent = msg;
 }
-async function syncOnline() {
+function dbStatusIdle() {
+  if (dbMode === 'online' && dbFileId) {
+    dbStatus(`☁️ Online: file collegato, ${dbEntries.length} modifiche condivise`
+      + (dbOutbox.length ? ` · ${dbOutbox.length} in coda` : ''));
+  } else if (dbMode === 'online') {
+    dbStatus('☁️ Online scelto ma nessun file collegato: tocca '
+      + '☁️ Online (Drive) qui sopra per scegliere il file condiviso '
+      + 'o crearne uno nuovo. Nulla è stato creato.');
+  } else {
+    dbStatus('📱 Locale: tutto su questo telefono.');
+  }
+}
+// Accoda una modifica condivisa. Il nome si chiede solo online: in
+// Locale stelline e modifiche non devono far comparire nessun prompt.
+function queueShared(type, data) {
   if (dbMode !== 'online') return;
+  const entry = newEntry(type, data, authorName());
+  dbEntries.push(entry); dbOutbox.push(entry); saveDbState();
+  syncOnline(); // offline: resta in coda, lo stato lo dice
+}
+// Una sincronizzazione alla volta: i tocchi durante una sincronizzazione
+// in corso ne accodano una sola ripetizione, non una per tocco.
+let syncInFlight = null;
+let syncAgain = false;
+let syncAgainCreate = false;
+function runSync({ create = false } = {}) {
+  if (syncInFlight) {
+    syncAgain = true;
+    syncAgainCreate = syncAgainCreate || create;
+    return syncInFlight;
+  }
+  syncInFlight = (async () => {
+    try {
+      await performSync({ create });
+    } finally {
+      syncInFlight = null;
+      if (syncAgain) {
+        const againCreate = syncAgainCreate;
+        syncAgain = false; syncAgainCreate = false;
+        runSync({ create: againCreate }).catch((e) => dbStatus(
+          `☁️ Online: sincronizzazione non riuscita (${e.message})`
+          + (dbOutbox.length ? ` · ${dbOutbox.length} modifiche in coda` : '')));
+      }
+    }
+  })();
+  return syncInFlight;
+}
+async function performSync({ create = false } = {}) {
   dbStatus('☁️ Sincronizzazione…');
-  const base = importedSongs.length ? importedSongs : [];
-  const r = await syncNow({ fileId: dbFileId, baseSongs: base,
-    entries: dbEntries, outbox: dbOutbox, favorites: [...favorites] });
-  dbFileId = r.fileId; dbEntries = r.entries; dbOutbox = r.outbox;
-  importedSongs = r.songs.filter((x) => !SONGS.some((y) => y.id === x.id));
-  favorites = new Set(r.favorites);
+  const r = await syncNow({ fileId: dbFileId, baseSongs: importedSongs,
+    entries: dbEntries, outbox: dbOutbox, favorites: [...favorites],
+    edits: songEdits,
+    author: localStorage.getItem('canti_author') || 'anonimo', create });
+  dbFileId = r.fileId;
+  // Voci accodate mentre la sincronizzazione era in corso: non vanno
+  // perse sovrascrivendo registro e coda con la foto di inizio giro.
+  const confirmedIds = new Set(r.entries.map((e) => e.id));
+  const queuedDuring = dbOutbox.filter((e) => !confirmedIds.has(e.id));
+  dbEntries = mergeEntries(r.entries, dbEntries);
+  dbOutbox = mergeEntries(r.outbox, queuedDuring);
+  // Importati = base grezza remota (+ canti aggiunti dagli amici);
+  // modifiche e stelline si derivano dal registro, così una copia
+  // locale vecchia non copre il lavoro più recente di un amico.
+  const publicIds = new Set(SONGS.map((s) => s.id));
+  const baseById = new Map();
+  for (const s of [...(r.baseSongs ?? []), ...addedSongs(dbEntries)]) {
+    if (!publicIds.has(s.id) && !baseById.has(s.id)) baseById.set(s.id, s);
+  }
+  importedSongs = [...baseById.values()];
+  songEdits = deriveEdits(dbEntries, songEdits);
+  favorites = new Set(deriveFavorites(dbEntries, [...favorites]));
   localStorage.setItem('canti_imported', JSON.stringify(importedSongs));
+  localStorage.setItem('canti_edits', JSON.stringify(songEdits));
   localStorage.setItem('canti_favorites', JSON.stringify([...favorites]));
   saveDbState();
-  dbStatus(`☁️ Online: ${r.songs.length} canti, ${dbEntries.length} modifiche condivise`
+  dbStatus(`☁️ Online: ${importedSongs.length} canti importati, `
+    + `${dbEntries.length} modifiche condivise`
     + (r.conflicts.length ? ` · ⚠️ ${r.conflicts.length} conflitti (vince l'ultima modifica)` : '')
     + (dbOutbox.length ? ` · ${dbOutbox.length} in coda` : ''));
   render();
 }
+async function syncOnline() {
+  if (dbMode !== 'online') { dbStatusIdle(); return; }
+  if (!dbFileId) { dbStatusIdle(); return; } // mai creare da soli
+  try {
+    await runSync();
+  } catch (e) {
+    dbStatus(`☁️ Online: sincronizzazione non riuscita (${e.message})`
+      + (dbOutbox.length ? ` · ${dbOutbox.length} modifiche in coda` : ''));
+  }
+}
+let goOnlineInFlight = false;
 async function goOnline() {
-  dbMode = 'online'; localStorage.setItem('canti_db_mode', 'online');
+  if (goOnlineInFlight) return;
+  goOnlineInFlight = true;
+  const prevMode = dbMode;
   try {
     await signIn();
-    if (!dbFileId) {
-      const create = confirm('Hai già il file condiviso da scegliere? OK = sceglilo, Annulla = creane uno nuovo dal tuo repertorio.');
-      if (create) {
-        const picked = await pickFile();
-        if (!picked) { dbStatus('☁️ Online: nessun file scelto.'); return; }
-        dbFileId = picked.id; saveDbState();
+    if (dbFileId) {
+      authorName();
+      await runSync();
+    } else if (confirm('Hai già un file condiviso da scegliere?\n\n'
+        + 'OK = scegli il file condiviso da un amico\n'
+        + 'Annulla = non ce l\'hai: ti chiederò se crearne uno nuovo '
+        + 'dal tuo repertorio')) {
+      const picked = await pickFile();
+      if (!picked) { dbStatusIdle(); return; } // annullato: modo invariato
+      dbFileId = picked.id;
+      try {
+        authorName();
+        await runSync();
+      } catch (e) {
+        dbFileId = null; // collegamento non riuscito: dimentica la scelta
+        throw e;
       }
+    } else {
+      const seeds = seedDescriptors({ favorites: [...favorites],
+        edits: songEdits, remoteEntries: dbEntries, includeEdits: true });
+      const seedStars = seeds.filter((s) => s.type === 'favorite').length;
+      const seedEdits = seeds.filter((s) => s.type === 'edit').length;
+      const ok = confirm('Creare un nuovo file condiviso su Drive?\n\n'
+        + 'Conterrà:\n'
+        + `• ${importedSongs.length} canti importati\n`
+        + `• ${seedStars} stelline condivise\n`
+        + `• ${seedEdits} modifiche ai canti condivise\n\n`
+        + 'Controlla i numeri: se i canti importati non sono quelli '
+        + 'attesi, annulla e importa prima il pacchetto giusto.');
+      if (!ok) { dbStatusIdle(); return; } // annullato: modo invariato
+      authorName();
+      await runSync({ create: true });
     }
-    await syncOnline();
-  } catch (e) { dbStatus('☁️ Online non riuscito: ' + e.message); }
+    // Solo ora, a collegamento riuscito, il modo Online diventa stabile.
+    dbMode = 'online';
+    localStorage.setItem('canti_db_mode', 'online');
+    saveDbState();
+  } catch (e) {
+    dbMode = prevMode;
+    if (prevMode) localStorage.setItem('canti_db_mode', prevMode);
+    else localStorage.removeItem('canti_db_mode');
+    dbStatus(`☁️ Collegamento non riuscito: ${e.message}`
+      + (prevMode === 'online' ? '' : ' Resti in Locale.'));
+  } finally {
+    goOnlineInFlight = false;
+  }
 }
 function goLocal() {
   dbMode = 'local'; localStorage.setItem('canti_db_mode', 'local');
-  dbStatus('📱 Locale: tutto su questo telefono.');
+  dbStatus('📱 Locale: tutto su questo telefono. '
+    + 'Il file condiviso resta collegato per quando torni Online.');
+}
+// Via d'uscita: dimentica file, registro e coda e torna a Locale,
+// senza toccare canti, stelline e modifiche sul telefono. Serve se il
+// file è stato creato male o per collegarsi a un altro file.
+function disconnectDb() {
+  if (syncInFlight) {
+    dbStatus('☁️ Sincronizzazione in corso: riprova a scollegare tra un attimo.');
+    return;
+  }
+  if (!dbFileId && dbMode !== 'online') {
+    dbStatus('📱 Locale: nessun file collegato da scollegare.');
+    return;
+  }
+  if (!confirm('Scollegare il file condiviso?\n\n'
+      + 'L\'app dimentica il file e torna a Locale. Canti, stelline e '
+      + 'modifiche restano su questo telefono; il file su Drive non '
+      + 'viene cancellato.')) return;
+  dbFileId = null; dbEntries = []; dbOutbox = [];
+  dbMode = 'local';
+  localStorage.setItem('canti_db_mode', 'local');
+  saveDbState();
+  dbStatus('📱 Locale: file scollegato, tutto resta su questo telefono.');
+  render();
 }
 document.querySelector('#db-local')?.addEventListener('click', goLocal);
 document.querySelector('#db-online')?.addEventListener('click', goOnline);
-document.querySelector('#db-sync')?.addEventListener('click', () =>
-  syncOnline().catch((e) => dbStatus('☁️ ' + e.message)));
+document.querySelector('#db-sync')?.addEventListener('click', syncOnline);
+document.querySelector('#db-disconnect')?.addEventListener('click', disconnectDb);
 document.querySelector('#choice-local')?.addEventListener('click', () => {
   document.querySelector('#db-choice').close(); goLocal(); });
 document.querySelector('#choice-online')?.addEventListener('click', () => {
   document.querySelector('#db-choice').close(); goOnline(); });
 if (!dbMode) document.querySelector('#db-choice')?.showModal();
-else if (dbMode === 'online') syncOnline().catch(() => dbStatus('☁️ Online: in attesa di connessione.'));
-else dbStatus('📱 Locale: tutto su questo telefono.');
+else if (dbMode === 'online' && dbFileId) syncOnline();
+else dbStatusIdle();
 setNotation(state.notation);
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })

@@ -2,7 +2,7 @@
 // permesso leggero drive.file, scelta del file con Picker una volta sola.
 // Condivise: modifiche ai canti e stelline. Personali (mai qui):
 // scaletta, trasposizioni, recenti, tema, colori, carattere.
-import { mergeEntries, applyEntries, unconfirmed } from './sync.js';
+import { mergeEntries, applyEntries, unconfirmed, seedDescriptors } from './sync.js';
 
 export const CLIENT_ID =
   '962052964842-8pgnjftdmnof77m9ipqmgill6oom6ta0.apps.googleusercontent.com';
@@ -106,27 +106,54 @@ export function newEntry(type, data, author) {
 // online per id, applica, riscrive solo se ci sono voci nuove mie.
 // La coda in uscita si svuota solo quando le voci si rivedono online:
 // un salvataggio simultaneo di un amico non cancella le mie modifiche.
-export async function syncNow({ fileId, baseSongs, entries, outbox, favorites }) {
+//
+// Creare il file è una scelta esplicita (create: true, dopo la conferma
+// con i conteggi): senza fileId e senza create non si crea nulla, così
+// un amico che annulla la scelta del file non si ritrova un file vuoto
+// suo al posto di quello condiviso. Alla creazione si seminano nel
+// registro stelline e modifiche già presenti sul telefono; unendosi a
+// un file esistente si seminano solo le stelline senza voce nel
+// registro (vedi seedDescriptors). Restituisce anche baseSongs grezza:
+// sul telefono gli importati restano la base, modifiche e stelline si
+// derivano dal registro.
+export async function syncNow({ fileId, baseSongs, entries, outbox,
+  favorites = [], edits = {}, author = 'anonimo', create = false }) {
+  if (!fileId && !create) {
+    throw new Error('Nessun file collegato: scegli o crea il file '
+      + 'da ⚙️ Banca dati. Nulla è stato creato.');
+  }
   const remote = fileId ? await downloadDb(fileId) : null;
+  if (remote && remote.format !== 'libro-canti-db') {
+    throw new Error('Il file scelto non è una banca dati del Libro '
+      + 'dei Canti: non è stato toccato.');
+  }
   const remoteEntries = remote?.entries ?? [];
   const stillOut = unconfirmed(outbox, remoteEntries);
-  const merged = mergeEntries(entries, mergeEntries(remoteEntries, stillOut));
-  const applied = applyEntries(remote?.baseSongs ?? baseSongs, merged, favorites);
+  let merged = mergeEntries(entries, mergeEntries(remoteEntries, stillOut));
+  const seeds = seedDescriptors({ favorites, edits,
+    remoteEntries: merged, includeEdits: !remote })
+    .map(({ type, ...data }) => newEntry(type, data, author));
+  if (seeds.length) merged = mergeEntries(merged, seeds);
+  const effectiveBase = remote?.baseSongs ?? baseSongs;
+  const applied = applyEntries(effectiveBase, merged, favorites);
+  const mine = [...stillOut, ...seeds];
   let id = fileId;
-  if (!remote || stillOut.length || merged.length !== remoteEntries.length) {
+  if (!remote || mine.length || merged.length !== remoteEntries.length) {
     id = await uploadDb(fileId, {
       format: 'libro-canti-db', version: 1,
-      baseSongs: remote?.baseSongs ?? baseSongs, entries: merged,
+      baseSongs: effectiveBase, entries: merged,
     });
     // Verifica: rileggi e conferma le mie voci, altrimenti restano in coda.
     const check = await downloadDb(id);
-    const missing = unconfirmed(stillOut, check.entries ?? []);
+    const missing = unconfirmed(mine, check.entries ?? []);
     if (missing.length) {
       const again = mergeEntries(check.entries ?? [], missing);
       await uploadDb(id, { ...check, entries: again });
-      return { fileId: id, entries: again, outbox: missing,
-        ...applyEntries(check.baseSongs ?? baseSongs, again, favorites) };
+      const againBase = check.baseSongs ?? effectiveBase;
+      return { fileId: id, baseSongs: againBase, entries: again,
+        outbox: missing, ...applyEntries(againBase, again, favorites) };
     }
   }
-  return { fileId: id, entries: merged, outbox: [], ...applied };
+  return { fileId: id, baseSongs: effectiveBase, entries: merged,
+    outbox: [], ...applied };
 }
