@@ -48,13 +48,13 @@ const THEMES = [
   ['avvento', '🕯️ Avvento', '#160f24', '#e6dcf8'],
   ['scuro', '🌑 Scuro', '#000000', '#f2f2f2'],
 ];
-function setTheme(theme) {
+function setTheme(theme, keepCustom = false) {
   state.theme = theme;
   // Un tema predefinito azzera i colori personalizzati.
   for (const v of ['--bg', '--card', '--text', '--chord']) {
     document.documentElement.style.removeProperty(v);
   }
-  localStorage.removeItem('canti_custom_colors');
+  if (!keepCustom) localStorage.removeItem('canti_custom_colors');
   localStorage.setItem('canti_theme', theme);
   document.documentElement.dataset.theme = theme;
   document.querySelectorAll('.theme-swatch').forEach((el) =>
@@ -68,7 +68,7 @@ swatches.querySelectorAll('.theme-swatch').forEach((el) =>
   el.addEventListener('click', () => setTheme(el.dataset.theme)));
 document.querySelector('#settings-open').addEventListener('click', () =>
   document.querySelector('#settings').showModal());
-setTheme(state.theme);
+setTheme(state.theme, true);
 // Colori personalizzati: fondo, testo, accordi.
 const customColors = JSON.parse(
   localStorage.getItem('canti_custom_colors') ?? '{}');
@@ -435,7 +435,7 @@ function render() {
 }
 
 document.querySelector('#credits').textContent =
-  'Libro dei Canti v1.10.2 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
+  'Libro dei Canti v1.10.3 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
   + 'Canti tradizionali e di pubblico dominio; armonizzazioni per chitarra.';
 setNotation(state.notation);
 if ('serviceWorker' in navigator) {
