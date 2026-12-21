@@ -29,6 +29,13 @@
     <label>Accordi <input type="color" id="color-chord" value="#c28f2c"></label>
     <button type="button" class="btn" id="color-reset">Ripristina tema</button>
   </div>
+  <h3>Banca dati</h3>
+  <p class="muted" id="db-status">Locale: tutto su questo telefono.</p>
+  <div class="controls">
+    <button type="button" class="btn" id="db-local">📱 Locale</button>
+    <button type="button" class="btn" id="db-online">☁️ Online (Drive)</button>
+    <button type="button" class="btn" id="db-sync">🔄 Sincronizza ora</button>
+  </div>
   <h3>Canzonieri privati</h3>
   <p class="muted">I pacchetti importati restano solo su questo telefono,
     non vengono pubblicati.</p>
@@ -81,6 +88,14 @@
     <button type="button" class="btn" id="edit-hide">🙈 Nascondi doppione</button>
     <button type="button" class="btn" id="edit-reset">↩️ Originale</button>
     <button type="button" class="btn" id="edit-close">Chiudi</button>
+  </div>
+</dialog>
+<dialog id="db-choice">
+  <h3>🎵 Libro dei Canti</h3>
+  <p>A quale banca dati vuoi collegarti?</p>
+  <div class="controls">
+    <button type="button" class="btn" id="choice-local">📱 Locale<br><small>solo su questo telefono</small></button>
+    <button type="button" class="btn" id="choice-online">☁️ Online<br><small>Drive condiviso con gli amici</small></button>
   </div>
 </dialog>
 </body>

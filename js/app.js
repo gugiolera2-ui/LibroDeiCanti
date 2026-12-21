@@ -3,6 +3,7 @@ import { SONGS } from './songs.js';
 import {
   capoSuggestion, isMinorKey, keyName, keyPc, transposeChord, parseChord, transposeFreeChordLine, unwrapBracketAnnotations } from './chords.js';
 import { backupCounts, buildBackup, migrateAliases, parseBackup } from './backup.js';
+import { newEntry, pickFile, signIn, syncNow } from './drive.js';
 
 const view = document.querySelector('#view');
 // Canti importati da pacchetti privati: vivono solo su questo telefono.
@@ -38,6 +39,7 @@ function nextInScaletta(id) {
 function toggleFavorite(id) {
   if (favorites.has(id)) favorites.delete(id); else favorites.add(id);
   localStorage.setItem('canti_favorites', JSON.stringify([...favorites]));
+  queueShared(newEntry('favorite', { songId: id, value: favorites.has(id) }, authorName()));
 }
 let hiddenSongs = new Set();
 try { hiddenSongs = new Set(JSON.parse(localStorage.getItem('canti_hidden') ?? '[]')); }
@@ -262,6 +264,8 @@ document.querySelector('#edit-save').addEventListener('click', () => {
   }
   songEdits[state.songId] = { title, category, key, body };
   localStorage.setItem('canti_edits', JSON.stringify(songEdits));
+  queueShared(newEntry('edit', { songId: state.songId,
+    patch: { title, category, key, body }, base: dbEntries.length }, authorName()));
   editDialog.close();
   render();
 });
@@ -785,8 +789,81 @@ function render() {
 }
 
 document.querySelector('#credits').textContent =
-  'Libro dei Canti v1.13.7 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
+  'Libro dei Canti v1.14.0 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
   + 'Canti tradizionali e di pubblico dominio; armonizzazioni per chitarra.';
+// --- Banca dati Locale/Online ---
+let dbMode = localStorage.getItem('canti_db_mode');
+let dbFileId = localStorage.getItem('canti_db_file');
+let dbEntries = []; let dbOutbox = [];
+try { dbEntries = JSON.parse(localStorage.getItem('canti_db_entries') ?? '[]'); } catch { dbEntries = []; }
+try { dbOutbox = JSON.parse(localStorage.getItem('canti_db_outbox') ?? '[]'); } catch { dbOutbox = []; }
+function authorName() {
+  let a = localStorage.getItem('canti_author');
+  if (!a) { a = prompt('Il tuo nome, per firmare le modifiche condivise:') || 'anonimo';
+    localStorage.setItem('canti_author', a); }
+  return a;
+}
+function saveDbState() {
+  localStorage.setItem('canti_db_entries', JSON.stringify(dbEntries));
+  localStorage.setItem('canti_db_outbox', JSON.stringify(dbOutbox));
+  if (dbFileId) localStorage.setItem('canti_db_file', dbFileId);
+}
+function queueShared(entry) {
+  if (dbMode !== 'online') return;
+  dbEntries.push(entry); dbOutbox.push(entry); saveDbState();
+  syncOnline().catch(() => {}); // offline: resta in coda
+}
+function dbStatus(msg) {
+  const el = document.querySelector('#db-status');
+  if (el) el.textContent = msg;
+}
+async function syncOnline() {
+  if (dbMode !== 'online') return;
+  dbStatus('☁️ Sincronizzazione…');
+  const base = importedSongs.length ? importedSongs : [];
+  const r = await syncNow({ fileId: dbFileId, baseSongs: base,
+    entries: dbEntries, outbox: dbOutbox, favorites: [...favorites] });
+  dbFileId = r.fileId; dbEntries = r.entries; dbOutbox = r.outbox;
+  importedSongs = r.songs.filter((x) => !SONGS.some((y) => y.id === x.id));
+  favorites = new Set(r.favorites);
+  localStorage.setItem('canti_imported', JSON.stringify(importedSongs));
+  localStorage.setItem('canti_favorites', JSON.stringify([...favorites]));
+  saveDbState();
+  dbStatus(`☁️ Online: ${r.songs.length} canti, ${dbEntries.length} modifiche condivise`
+    + (r.conflicts.length ? ` · ⚠️ ${r.conflicts.length} conflitti (vince l'ultima modifica)` : '')
+    + (dbOutbox.length ? ` · ${dbOutbox.length} in coda` : ''));
+  render();
+}
+async function goOnline() {
+  dbMode = 'online'; localStorage.setItem('canti_db_mode', 'online');
+  try {
+    await signIn();
+    if (!dbFileId) {
+      const create = confirm('Hai già il file condiviso da scegliere? OK = sceglilo, Annulla = creane uno nuovo dal tuo repertorio.');
+      if (create) {
+        const picked = await pickFile();
+        if (!picked) { dbStatus('☁️ Online: nessun file scelto.'); return; }
+        dbFileId = picked.id; saveDbState();
+      }
+    }
+    await syncOnline();
+  } catch (e) { dbStatus('☁️ Online non riuscito: ' + e.message); }
+}
+function goLocal() {
+  dbMode = 'local'; localStorage.setItem('canti_db_mode', 'local');
+  dbStatus('📱 Locale: tutto su questo telefono.');
+}
+document.querySelector('#db-local')?.addEventListener('click', goLocal);
+document.querySelector('#db-online')?.addEventListener('click', goOnline);
+document.querySelector('#db-sync')?.addEventListener('click', () =>
+  syncOnline().catch((e) => dbStatus('☁️ ' + e.message)));
+document.querySelector('#choice-local')?.addEventListener('click', () => {
+  document.querySelector('#db-choice').close(); goLocal(); });
+document.querySelector('#choice-online')?.addEventListener('click', () => {
+  document.querySelector('#db-choice').close(); goOnline(); });
+if (!dbMode) document.querySelector('#db-choice')?.showModal();
+else if (dbMode === 'online') syncOnline().catch(() => dbStatus('☁️ Online: in attesa di connessione.'));
+else dbStatus('📱 Locale: tutto su questo telefono.');
 setNotation(state.notation);
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })
