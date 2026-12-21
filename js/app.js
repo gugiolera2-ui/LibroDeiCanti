@@ -167,6 +167,9 @@ function openEditor() {
   if (!song) return;
   document.querySelector('#edit-title').value = song.title;
   document.querySelector('#edit-category').value = song.category;
+  document.querySelector('#category-list').innerHTML =
+    [...LITURGICAL_ORDER, 'Canti vari'].map((c) =>
+      `<option value="${esc(c)}">`).join('');
   document.querySelector('#edit-key').value = song.key;
   document.querySelector('#edit-body').value = song.body;
   document.querySelector('#edit-errors').textContent = '';
@@ -745,7 +748,7 @@ function render() {
 }
 
 document.querySelector('#credits').textContent =
-  'Libro dei Canti v1.13.4 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
+  'Libro dei Canti v1.13.5 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
   + 'Canti tradizionali e di pubblico dominio; armonizzazioni per chitarra.';
 setNotation(state.notation);
 if ('serviceWorker' in navigator) {
