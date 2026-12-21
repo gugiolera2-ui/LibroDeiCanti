@@ -274,7 +274,7 @@ function renderHome() {
       <input id="search" type="search" placeholder="Cerca un canto…" value="${esc(state.query)}">
     </div>
     ${favs.length ? `<h3>⭐ Preferiti per parte della Messa</h3>
-      ${groups.map(([cat, list]) => `<h4>${esc(cat)}</h4>${list.map(songRow).join('')}`).join('')}`
+      ${groups.map(([cat, list]) => `<details class="fav-group"><summary>${esc(cat)} <span class="tag">${list.length}</span></summary>${list.map(songRow).join('')}</details>`).join('')}`
       : '<p class="muted">Metti una stellina ☆ ai canti che usi: qui li ritrovi raggruppati per parte della Messa.</p>'}
     <h3>📚 Sezioni</h3>
     ${sections.map(([c, n]) => `<button type="button" class="song-row" data-section="${esc(c)}">
@@ -533,7 +533,7 @@ function render() {
 }
 
 document.querySelector('#credits').textContent =
-  'Libro dei Canti v1.11.6 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
+  'Libro dei Canti v1.11.7 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
   + 'Canti tradizionali e di pubblico dominio; armonizzazioni per chitarra.';
 setNotation(state.notation);
 if ('serviceWorker' in navigator) {
