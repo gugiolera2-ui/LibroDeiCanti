@@ -185,3 +185,9 @@ body.song-open main { padding: 0; }
 @media (min-width: 560px) { .filters { grid-template-columns: 1fr 180px; } }
 .letter { margin: 14px 0 4px; color: var(--muted); }
 html { background: var(--bg); }
+.area { border: 1px solid var(--border); border-radius: 14px;
+  padding: 10px 12px 12px; margin: 14px 0; background: var(--card); }
+.area h3 { margin: 4px 0 8px; }
+.area-fav { background: var(--accent-soft); }
+.area-scaletta { border-color: var(--accent); }
+.area-recent, .area-sections { background: transparent; }

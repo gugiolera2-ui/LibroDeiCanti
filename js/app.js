@@ -396,24 +396,24 @@ function renderHome() {
     <div class="filters">
       <input id="search" type="search" placeholder="Cerca un canto…" value="${esc(state.query)}">
     </div>
-    ${recent.length ? `<details class="fav-group"><summary>🕘 Ultimi aperti <span class="tag">${recent.length}</span></summary>
-      ${recent.map((id) => songs.find((x) => x.id === id)).filter(Boolean).map(songRow).join('')}</details>` : ''}
-    ${scaletta.length ? `<h3>📋 Scaletta della celebrazione</h3>
+    ${recent.length ? `<section class="area area-recent"><details class="fav-group"><summary>🕘 Ultimi aperti <span class="tag">${recent.length}</span></summary>
+      ${recent.map((id) => songs.find((x) => x.id === id)).filter(Boolean).map(songRow).join('')}</details></section>` : ''}
+    ${scaletta.length ? `<section class="area area-scaletta"><h3>📋 Scaletta della celebrazione</h3>
       ${scaletta.map((id) => songs.find((x) => x.id === id)).filter(Boolean)
         .map((song, i) => `<button type="button" class="song-row" data-song="${esc(song.id)}">
           <span><b>${i + 1}. ${esc(song.title)}</b><br>
           <span class="muted">${esc(cats(song).join(', '))}</span></span>
           <span class="fav" data-scaletta-remove="${esc(song.id)}" title="Togli dalla scaletta">✕</span>
           </button>`).join('')}
-      <button type="button" class="btn" id="scaletta-clear">Svuota scaletta</button>` : ''}
-    ${favs.length ? `<h3>⭐ Preferiti per parte della Messa</h3>
-      ${groups.map(([cat, list]) => `<details class="fav-group"><summary>${esc(cat)} <span class="tag">${list.length}</span></summary>${list.map(songRow).join('')}</details>`).join('')}`
+      <button type="button" class="btn" id="scaletta-clear">Svuota scaletta</button></section>` : ''}
+    ${favs.length ? `<section class="area area-fav"><h3>⭐ Preferiti per parte della Messa</h3>
+      ${groups.map(([cat, list]) => `<details class="fav-group"><summary>${esc(cat)} <span class="tag">${list.length}</span></summary>${list.map(songRow).join('')}</details>`).join('')}</section>`
       : '<p class="muted">Metti una stellina ☆ ai canti che usi: qui li ritrovi raggruppati per parte della Messa.</p>'}
-    <h3>📚 Sezioni</h3>
+    <section class="area area-sections"><h3>📚 Sezioni</h3>
     ${sections.map(([c, n]) => `<button type="button" class="song-row" data-section="${esc(c)}">
       <span><b>${esc(c)}</b></span><span class="tag">${n}</span></button>`).join('')}
     <button type="button" class="song-row" data-section="all">
-      <span><b>Tutti i canti</b></span><span class="tag">${songs.length}</span></button>`;
+      <span><b>Tutti i canti</b></span><span class="tag">${songs.length}</span></button></section>`;
   view.querySelector('#search').addEventListener('input', (e) => {
     state.query = e.target.value;
     if (state.query) { state.view = 'list'; state.category = 'all'; renderList(); }
@@ -706,7 +706,7 @@ function render() {
 }
 
 document.querySelector('#credits').textContent =
-  'Libro dei Canti v1.12.7 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
+  'Libro dei Canti v1.12.8 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
   + 'Canti tradizionali e di pubblico dominio; armonizzazioni per chitarra.';
 setNotation(state.notation);
 if ('serviceWorker' in navigator) {
