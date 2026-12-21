@@ -5,6 +5,14 @@ export const BACKUP_TYPE = 'libro-dei-canti-backup';
 
 const isPlainObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const stringArray = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []);
+const transposeMap = (v) => {
+  const out = {};
+  if (isPlainObject(v)) for (const [id, n] of Object.entries(v)) {
+    const semis = Math.trunc(Number(n));
+    if (Number.isFinite(semis) && semis !== 0 && Math.abs(semis) <= 11) out[id] = semis;
+  }
+  return out;
+};
 
 export function buildBackup(data, exportedAt = new Date().toISOString()) {
   return {
@@ -16,6 +24,7 @@ export function buildBackup(data, exportedAt = new Date().toISOString()) {
     favorites: stringArray(data.favorites),
     scaletta: stringArray(data.scaletta),
     recent: stringArray(data.recent).slice(0, 8),
+    transpose: transposeMap(data.transpose),
     prefs: {
       notation: data.prefs?.notation === 'int' ? 'int' : 'it',
       theme: typeof data.prefs?.theme === 'string' ? data.prefs.theme : 'pergamena',
@@ -44,6 +53,7 @@ export function parseBackup(raw) {
     favorites: raw.favorites,
     scaletta: raw.scaletta,
     recent: raw.recent,
+    transpose: raw.transpose,
     prefs: raw.prefs,
   }, typeof raw.exportedAt === 'string' ? raw.exportedAt : undefined);
 }

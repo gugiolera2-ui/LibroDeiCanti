@@ -195,3 +195,14 @@ html { background: var(--bg); }
   min-width: 44px; min-height: 44px; font-size: 1.15rem; }
 .hint { margin: 0; padding: 8px 12px; background: var(--accent-soft);
   color: var(--text); font-size: .85rem; text-align: center; cursor: pointer; }
+
+/* v1.13.1: legenda senza spingere la barra fuori schermo; barra
+   compatta con A-/A+ e ⏭ insieme (10 comandi) sul telefono. */
+body.song-open main { display: flex; flex-direction: column; height: 100dvh; }
+body.song-open .pager { flex: 1 1 auto; min-height: 0; height: auto; }
+body.song-open .hint, body.song-open .page-bar { flex: 0 0 auto; }
+.page-bar { gap: 2px; padding: 6px 2px; }
+.page-bar .btn-mini { padding: 5px 4px !important; }
+.key-mini { min-width: 22px; }
+@media (max-width: 560px) { .page-track { display: none; } }
+@media print { body.song-open main { display: block; height: auto; } }

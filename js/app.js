@@ -260,7 +260,7 @@ document.querySelector('#edit-close').addEventListener('click', () => editDialog
 function currentBackup() {
   return buildBackup({
     imported: importedSongs, edits: songEdits, favorites: [...favorites],
-    scaletta, recent,
+    scaletta, recent, transpose: transposeMemory,
     prefs: { notation: state.notation, theme: state.theme,
       fontScale: state.fontScale, customColors },
   });
@@ -276,6 +276,8 @@ function restoreBackup(backup) {
   favorites = new Set(backup.favorites);
   scaletta = backup.scaletta;
   recent = backup.recent;
+  transposeMemory = backup.transpose ?? {};
+  localStorage.setItem('canti_transpose', JSON.stringify(transposeMemory));
   localStorage.setItem('canti_imported', JSON.stringify(importedSongs));
   localStorage.setItem('canti_edits', JSON.stringify(songEdits));
   localStorage.setItem('canti_favorites', JSON.stringify([...favorites]));
@@ -361,7 +363,10 @@ const setFontGlobal = (delta) => {
 document.querySelector('#font-down').addEventListener('click', () => setFontGlobal(-.1));
 document.querySelector('#font-up').addEventListener('click', () => setFontGlobal(.1));
 document.querySelector('#reset-key').addEventListener('click', () => {
-  state.transpose = 0; render();
+  state.transpose = 0;
+  if (state.songId) { delete transposeMemory[state.songId];
+    localStorage.setItem('canti_transpose', JSON.stringify(transposeMemory)); }
+  render();
 });
 document.querySelector('#print-song').addEventListener('click', () => window.print());
 
@@ -605,6 +610,7 @@ function renderSong(song) {
       <span class="key-mini">${esc(keyName(targetPc, minor, state.notation))}</span>
       <button type="button" class="btn btn-mini" id="up" aria-label="Alza tonalità">+</button>
       <span id="page-label">1</span>
+      <div class="page-track"><div id="page-fill"></div></div>
       <button type="button" class="btn btn-mini" id="fav-song" title="Preferito">${favorites.has(song.id) ? '⭐' : '☆'}</button>
       <button type="button" class="btn btn-mini" id="edit-song" title="Modifica canto">✏️</button>
       <button type="button" class="btn btn-mini${scaletta.includes(song.id) ? ' active' : ''}" id="scaletta-song" title="Scaletta della celebrazione">📋</button>
@@ -645,7 +651,9 @@ function renderSong(song) {
   });
   view.querySelector('#scaletta-next')?.addEventListener('click', () => {
     const next = nextInScaletta(song.id);
-    if (next) { state.songId = next; state.transpose = 0; state.page = 0; render(); }
+    if (next) { state.songId = next; state.transpose = transposeMemory[next] ?? 0; state.page = 0;
+      recent = [next, ...recent.filter((x) => x !== next)].slice(0, 8);
+      localStorage.setItem('canti_recent', JSON.stringify(recent)); render(); }
   });
   view.querySelector('#hint')?.addEventListener('click', (e) => {
     localStorage.setItem('canti_hint', '1'); e.target.remove();
@@ -755,7 +763,7 @@ function render() {
 }
 
 document.querySelector('#credits').textContent =
-  'Libro dei Canti v1.13.1 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
+  'Libro dei Canti v1.13.2 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
   + 'Canti tradizionali e di pubblico dominio; armonizzazioni per chitarra.';
 setNotation(state.notation);
 if ('serviceWorker' in navigator) {
