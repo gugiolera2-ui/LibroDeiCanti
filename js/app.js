@@ -20,6 +20,14 @@ catch { scaletta = []; }
 function saveScaletta() {
   localStorage.setItem('canti_scaletta', JSON.stringify(scaletta));
 }
+// Prossimo canto presente davvero: un id rimasto da un pacchetto
+// rimosso non deve buttare fuori dal canto durante la celebrazione.
+function nextInScaletta(id) {
+  const idx = scaletta.indexOf(id);
+  if (idx === -1) return null;
+  const present = new Set(allSongs().map((x) => x.id));
+  return scaletta.slice(idx + 1).find((x) => present.has(x)) ?? null;
+}
 function toggleFavorite(id) {
   if (favorites.has(id)) favorites.delete(id); else favorites.add(id);
   localStorage.setItem('canti_favorites', JSON.stringify([...favorites]));
@@ -309,12 +317,12 @@ function renderHome() {
       <input id="search" type="search" placeholder="Cerca un canto…" value="${esc(state.query)}">
     </div>
     ${scaletta.length ? `<h3>📋 Scaletta della celebrazione</h3>
-      ${scaletta.map((id, i) => { const song = songs.find((x) => x.id === id);
-        return song ? `<button type="button" class="song-row" data-song="${esc(id)}">
+      ${scaletta.map((id) => songs.find((x) => x.id === id)).filter(Boolean)
+        .map((song, i) => `<button type="button" class="song-row" data-song="${esc(song.id)}">
           <span><b>${i + 1}. ${esc(song.title)}</b><br>
           <span class="muted">${esc(cats(song).join(', '))}</span></span>
-          <span class="fav" data-scaletta-remove="${esc(id)}" title="Togli dalla scaletta">✕</span>
-          </button>` : ''; }).join('')}
+          <span class="fav" data-scaletta-remove="${esc(song.id)}" title="Togli dalla scaletta">✕</span>
+          </button>`).join('')}
       <button type="button" class="btn" id="scaletta-clear">Svuota scaletta</button>` : ''}
     ${favs.length ? `<h3>⭐ Preferiti per parte della Messa</h3>
       ${groups.map(([cat, list]) => `<details class="fav-group"><summary>${esc(cat)} <span class="tag">${list.length}</span></summary>${list.map(songRow).join('')}</details>`).join('')}`
@@ -471,8 +479,8 @@ function renderSong(song) {
       <div class="page-track"><div id="page-fill"></div></div>
       <button type="button" class="btn btn-mini" id="fav-song" title="Preferito">${favorites.has(song.id) ? '⭐' : '☆'}</button>
       <button type="button" class="btn btn-mini" id="edit-song" title="Modifica canto">✏️</button>
-      <button type="button" class="btn btn-mini" id="scaletta-song" title="Scaletta della celebrazione">${scaletta.includes(song.id) ? '📋✓' : '📋'}</button>
-      ${scaletta.includes(song.id) && scaletta.indexOf(song.id) < scaletta.length - 1
+      <button type="button" class="btn btn-mini${scaletta.includes(song.id) ? ' active' : ''}" id="scaletta-song" title="Scaletta della celebrazione">📋</button>
+      ${nextInScaletta(song.id)
         ? '<button type="button" class="btn btn-mini" id="scaletta-next" title="Canto successivo in scaletta">⏭</button>' : ''}
       <button type="button" class="btn btn-mini" id="fit-page" aria-label="Massimizza nella pagina">⛶</button>
     </div>`;
@@ -487,7 +495,7 @@ function renderSong(song) {
     saveScaletta(); render();
   });
   view.querySelector('#scaletta-next')?.addEventListener('click', () => {
-    const next = scaletta[scaletta.indexOf(song.id) + 1];
+    const next = nextInScaletta(song.id);
     if (next) { state.songId = next; state.transpose = 0; state.page = 0; render(); }
   });
   setupPager();
@@ -592,7 +600,7 @@ function render() {
 }
 
 document.querySelector('#credits').textContent =
-  'Libro dei Canti v1.12.0 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
+  'Libro dei Canti v1.12.1 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
   + 'Canti tradizionali e di pubblico dominio; armonizzazioni per chitarra.';
 setNotation(state.notation);
 if ('serviceWorker' in navigator) {
