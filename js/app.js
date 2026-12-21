@@ -396,8 +396,8 @@ function renderHome() {
     <div class="filters">
       <input id="search" type="search" placeholder="Cerca un canto…" value="${esc(state.query)}">
     </div>
-    ${recent.length ? `<h3>🕘 Ultimi aperti</h3>
-      ${recent.map((id) => songs.find((x) => x.id === id)).filter(Boolean).map(songRow).join('')}` : ''}
+    ${recent.length ? `<details class="fav-group"><summary>🕘 Ultimi aperti <span class="tag">${recent.length}</span></summary>
+      ${recent.map((id) => songs.find((x) => x.id === id)).filter(Boolean).map(songRow).join('')}</details>` : ''}
     ${scaletta.length ? `<h3>📋 Scaletta della celebrazione</h3>
       ${scaletta.map((id) => songs.find((x) => x.id === id)).filter(Boolean)
         .map((song, i) => `<button type="button" class="song-row" data-song="${esc(song.id)}">
@@ -706,7 +706,7 @@ function render() {
 }
 
 document.querySelector('#credits').textContent =
-  'Libro dei Canti v1.12.6 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
+  'Libro dei Canti v1.12.7 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
   + 'Canti tradizionali e di pubblico dominio; armonizzazioni per chitarra.';
 setNotation(state.notation);
 if ('serviceWorker' in navigator) {
