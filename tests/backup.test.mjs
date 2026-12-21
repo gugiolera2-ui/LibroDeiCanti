@@ -30,13 +30,14 @@ const dirty = parseBackup({ type: 'libro-dei-canti-backup',
   imported: [{ id: 'ok', title: 'Ok', body: 'x' }, { id: 'senza-testo' }, null],
   edits: { ok: { title: 'Ok' }, rotto: 'no' },
   favorites: ['ok', 42], scaletta: 'no', recent: ['ok'], transpose: { ok: -2, rotto: 'x', fuori: 99 },
-  prefs: { notation: 'boh', fontScale: 'grande' } });
+  prefs: { notation: 'boh', fontScale: 'grande', theme: 'inesistente' } });
 assert.equal(dirty.imported.length, 1);
 assert.deepEqual(Object.keys(dirty.edits), ['ok']);
 assert.deepEqual(dirty.favorites, ['ok']);
 assert.deepEqual(dirty.scaletta, []);
-assert.deepEqual(dirty.transpose, { ok: -2 });
+assert.deepEqual(dirty.transpose, { ok: -2, fuori: 3 }); // 99 mod 12
 assert.equal(dirty.prefs.notation, 'it');
 assert.equal(dirty.prefs.fontScale, 1);
+assert.equal(dirty.prefs.theme, 'pergamena');
 
 console.log('backup.test.mjs: OK');

@@ -48,7 +48,8 @@ const state = {
 };
 
 const esc = (v) => String(v ?? '')
-  .replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+  .replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+  .replaceAll('"', '&quot;').replaceAll("'", '&#39;');
 
 function setNotation(notation) {
   state.notation = notation;
@@ -153,8 +154,10 @@ function validateSong(title, key, body) {
   const close = (body.match(/\]/g) ?? []).length;
   if (open !== close) errors.push(`Parentesi quadre sbilanciate: ${open} aperte, ${close} chiuse.`);
   const unknown = new Set();
-  for (const m of body.matchAll(/\[([^\]]+)\]/g)) {
-    if (!parseChord(m[1])) unknown.add(m[1]);
+  for (const line of body.split('\n')) {
+    for (const m of unwrapBracketAnnotations(line).matchAll(/\[([^\]]+)\]/g)) {
+      if (!parseChord(m[1])) unknown.add(m[1]);
+    }
   }
   if (unknown.size) errors.push('Accordi non riconosciuti: ' + [...unknown].join(', '));
   return errors;
@@ -176,8 +179,8 @@ document.addEventListener('click', (e) => {
     state.view = 'list'; renderList(); return;
   }
   const favStar = e.target.closest('[data-fav]');
-  if (favStar && state.view === 'home') {
-    e.stopPropagation(); toggleFavorite(favStar.dataset.fav); renderHome(); return;
+  if (favStar) {
+    e.stopPropagation(); toggleFavorite(favStar.dataset.fav); render(); return;
   }
   const addBtn = e.target.closest('[data-scaletta-add]');
   if (addBtn) {
@@ -191,7 +194,7 @@ document.addEventListener('click', (e) => {
   if (removeBtn) {
     e.stopPropagation();
     scaletta = scaletta.filter((x) => x !== removeBtn.dataset.scalettaRemove);
-    saveScaletta(); renderHome(); return;
+    saveScaletta(); state.songId = null; renderHome(); return;
   }
   if (e.target.id === 'scaletta-clear') {
     if (confirm('Svuotare la scaletta della celebrazione?')) {
@@ -206,12 +209,12 @@ document.addEventListener('click', (e) => {
     const j = i + Number(moveBtn.dataset.dir);
     if (i >= 0 && j >= 0 && j < scaletta.length) {
       [scaletta[i], scaletta[j]] = [scaletta[j], scaletta[i]];
-      saveScaletta(); renderHome();
+      saveScaletta(); state.songId = null; renderHome();
     }
     return;
   }
   const songBtn = e.target.closest('[data-song]');
-  if (songBtn && state.songId !== songBtn.dataset.song && !e.target.closest('[data-fav]') && !e.target.closest('[data-scaletta-remove]') && !e.target.closest('[data-scaletta-add]')) {
+  if (songBtn && state.songId !== songBtn.dataset.song && !e.target.closest('[data-fav]') && !e.target.closest('[data-scaletta-remove]') && !e.target.closest('[data-scaletta-add]') && !e.target.closest('[data-scaletta-move]')) {
     state.returnTo = { view: state.view, category: state.category,
       query: state.query, scroll: window.scrollY };
     state.songId = songBtn.dataset.song; state.transpose = transposeMemory[state.songId] ?? 0;
@@ -334,7 +337,7 @@ document.querySelector('#import-pack')?.addEventListener('change', async (e) => 
     const known = new Set(importedSongs.map((x) => x.id));
     let added = 0;
     for (const song of songs) {
-      if (song?.id && song?.title && song?.body && !known.has(song.id)) {
+      if (typeof song?.id === 'string' && typeof song?.title === 'string' && typeof song?.body === 'string' && song.id && song.title && song.body && !known.has(song.id)) {
         importedSongs.push(song); known.add(song.id); added += 1;
       }
     }
@@ -390,18 +393,10 @@ function songRow(song) {
     <span class="tag">${esc(keyName(keyPc(song.key), isMinorKey(song.key), state.notation))}</span>
   </button>`;
 }
-function wireRows(rerender) {
-  view.querySelectorAll('[data-fav]').forEach((star) =>
-    star.addEventListener('click', (e) => {
-      e.stopPropagation(); toggleFavorite(star.dataset.fav); rerender();
-    }));
-  view.querySelectorAll('[data-song]').forEach((button) =>
-    button.addEventListener('click', () => {
-      state.returnTo = { view: state.view, category: state.category,
-        query: state.query, scroll: window.scrollY };
-      state.songId = button.dataset.song; state.transpose = transposeMemory[state.songId] ?? 0; render();
-      window.scrollTo(0, 0);
-    }));
+function wireRows() {
+  // Un solo sistema di eventi: la delega globale su document.
+  // I listener per-riga scattavano prima e aprivano il canto anche
+  // toccando 📋/↑/↓/✕/☆.
 }
 function renderHome() {
   document.body.classList.remove('song-open');
@@ -514,19 +509,6 @@ view.querySelector('#search').addEventListener('input', (e) => {
   view.querySelector('#category').addEventListener('change', (e) => {
     state.category = e.target.value; renderList();
   });
-  view.querySelectorAll('[data-fav]').forEach((star) =>
-    star.addEventListener('click', (e) => {
-      e.stopPropagation();
-      toggleFavorite(star.dataset.fav);
-      renderList();
-    }));
-  view.querySelectorAll('[data-song]').forEach((button) =>
-    button.addEventListener('click', () => {
-      state.returnTo = { view: state.view, category: state.category,
-        query: state.query, scroll: window.scrollY };
-      state.songId = button.dataset.song; state.transpose = transposeMemory[state.songId] ?? 0; render();
-      window.scrollTo(0, 0);
-    }));
 }
 
 function renderLine(rawLine, semitones, targetKeyPc, minor = false) {
@@ -631,11 +613,11 @@ function renderSong(song) {
     render();
     if (back) requestAnimationFrame(() => window.scrollTo(0, back.scroll));
   });
-  on('#down', () => { state.transpose -= 1;
+  on('#down', () => { state.transpose = ((state.transpose - 1 + 6) % 12 + 12) % 12 - 6;
     transposeMemory[song.id] = state.transpose;
     localStorage.setItem('canti_transpose', JSON.stringify(transposeMemory));
     render(); });
-  on('#up', () => { state.transpose += 1;
+  on('#up', () => { state.transpose = ((state.transpose + 1 + 6) % 12 + 12) % 12 - 6;
     transposeMemory[song.id] = state.transpose;
     localStorage.setItem('canti_transpose', JSON.stringify(transposeMemory));
     render(); });
@@ -763,7 +745,7 @@ function render() {
 }
 
 document.querySelector('#credits').textContent =
-  'Libro dei Canti v1.13.3 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
+  'Libro dei Canti v1.13.4 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
   + 'Canti tradizionali e di pubblico dominio; armonizzazioni per chitarra.';
 setNotation(state.notation);
 if ('serviceWorker' in navigator) {

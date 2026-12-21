@@ -5,21 +5,30 @@ export const BACKUP_TYPE = 'libro-dei-canti-backup';
 
 const isPlainObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const stringArray = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []);
+const THEMES = new Set(['pergamena','steampunk','bosco','drago','ghiaccio','avvento','scuro']);
 const transposeMap = (v) => {
   const out = {};
   if (isPlainObject(v)) for (const [id, n] of Object.entries(v)) {
-    const semis = Math.trunc(Number(n));
-    if (Number.isFinite(semis) && semis !== 0 && Math.abs(semis) <= 11) out[id] = semis;
+    const semis = ((Math.trunc(Number(n)) % 12) + 12) % 12;
+    const norm = semis > 6 ? semis - 12 : semis;
+    if (Number.isFinite(norm) && norm !== 0) out[id] = norm;
   }
   return out;
 };
+const validSong = (s) => isPlainObject(s)
+  && typeof s.id === 'string' && s.id
+  && typeof s.title === 'string' && s.title
+  && typeof s.body === 'string' && s.body
+  && ['category','author','key'].every((k) => s[k] === undefined || typeof s[k] === 'string');
+const validEdit = (e) => isPlainObject(e)
+  && ['title','category','key','body'].every((k) => e[k] === undefined || typeof e[k] === 'string');
 
 export function buildBackup(data, exportedAt = new Date().toISOString()) {
   return {
     type: BACKUP_TYPE,
     version: 1,
     exportedAt,
-    imported: Array.isArray(data.imported) ? data.imported : [],
+    imported: Array.isArray(data.imported) ? data.imported.filter(validSong) : [],
     edits: isPlainObject(data.edits) ? data.edits : {},
     favorites: stringArray(data.favorites),
     scaletta: stringArray(data.scaletta),
@@ -27,7 +36,7 @@ export function buildBackup(data, exportedAt = new Date().toISOString()) {
     transpose: transposeMap(data.transpose),
     prefs: {
       notation: data.prefs?.notation === 'int' ? 'int' : 'it',
-      theme: typeof data.prefs?.theme === 'string' ? data.prefs.theme : 'pergamena',
+      theme: THEMES.has(data.prefs?.theme) ? data.prefs.theme : 'pergamena',
       fontScale: Number(data.prefs?.fontScale) || 1,
       customColors: isPlainObject(data.prefs?.customColors) ? data.prefs.customColors : {},
     },
@@ -40,11 +49,11 @@ export function buildBackup(data, exportedAt = new Date().toISOString()) {
 export function parseBackup(raw) {
   if (!isPlainObject(raw) || raw.type !== BACKUP_TYPE) return null;
   const imported = (Array.isArray(raw.imported) ? raw.imported : [])
-    .filter((s) => s?.id && s?.title && s?.body);
+    .filter(validSong);
   const edits = {};
   if (isPlainObject(raw.edits)) {
     for (const [id, edit] of Object.entries(raw.edits)) {
-      if (isPlainObject(edit)) edits[id] = edit;
+      if (validEdit(edit)) edits[id] = edit;
     }
   }
   return buildBackup({

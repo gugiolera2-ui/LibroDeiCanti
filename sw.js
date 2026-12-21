@@ -1,14 +1,17 @@
 // Service worker Libro dei Canti: precache completo, offline vero.
-const APP_VERSION = '1.13.3';
+const APP_VERSION = '1.13.4';
 const CACHE_NAME = `libro-canti-${APP_VERSION}`;
 const ASSETS = ['./', './index.html', './css/style.css', './js/app.js',
   './js/chords.js', './js/backup.js', './js/songs.js', './manifest.json', './icons/icon.svg'];
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE_NAME);
-    await Promise.allSettled(ASSETS.map(async (asset) => {
+    // Precache essenziale completo o niente attivazione: la cache
+    // precedente resta valida finché la nuova non è intera.
+    await Promise.all(ASSETS.map(async (asset) => {
       const response = await fetch(`${asset}?v=${APP_VERSION}`, { cache: 'reload' });
-      if (response.ok) await cache.put(asset, response);
+      if (!response.ok) throw new Error(`precache ${asset}: ${response.status}`);
+      await cache.put(asset, response);
     }));
     await self.skipWaiting();
   })());
