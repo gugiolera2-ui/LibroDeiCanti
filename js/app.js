@@ -18,6 +18,9 @@ catch { favorites = new Set(); }
 let scaletta = [];
 try { scaletta = JSON.parse(localStorage.getItem('canti_scaletta') ?? '[]'); }
 catch { scaletta = []; }
+let transposeMemory = {};
+try { transposeMemory = JSON.parse(localStorage.getItem('canti_transpose') ?? '{}'); }
+catch { transposeMemory = {}; }
 let recent = [];
 try { recent = JSON.parse(localStorage.getItem('canti_recent') ?? '[]'); }
 catch { recent = []; }
@@ -176,6 +179,14 @@ document.addEventListener('click', (e) => {
   if (favStar && state.view === 'home') {
     e.stopPropagation(); toggleFavorite(favStar.dataset.fav); renderHome(); return;
   }
+  const addBtn = e.target.closest('[data-scaletta-add]');
+  if (addBtn) {
+    e.stopPropagation();
+    const id = addBtn.dataset.scalettaAdd;
+    scaletta = scaletta.includes(id)
+      ? scaletta.filter((x) => x !== id) : [...scaletta, id];
+    saveScaletta(); render(); return;
+  }
   const removeBtn = e.target.closest('[data-scaletta-remove]');
   if (removeBtn) {
     e.stopPropagation();
@@ -183,13 +194,27 @@ document.addEventListener('click', (e) => {
     saveScaletta(); renderHome(); return;
   }
   if (e.target.id === 'scaletta-clear') {
-    scaletta = []; saveScaletta(); renderHome(); return;
+    if (confirm('Svuotare la scaletta della celebrazione?')) {
+      scaletta = []; saveScaletta(); renderHome();
+    }
+    return;
+  }
+  const moveBtn = e.target.closest('[data-scaletta-move]');
+  if (moveBtn) {
+    e.stopPropagation();
+    const i = scaletta.indexOf(moveBtn.dataset.scalettaMove);
+    const j = i + Number(moveBtn.dataset.dir);
+    if (i >= 0 && j >= 0 && j < scaletta.length) {
+      [scaletta[i], scaletta[j]] = [scaletta[j], scaletta[i]];
+      saveScaletta(); renderHome();
+    }
+    return;
   }
   const songBtn = e.target.closest('[data-song]');
-  if (songBtn && state.songId !== songBtn.dataset.song && !e.target.closest('[data-fav]') && !e.target.closest('[data-scaletta-remove]')) {
+  if (songBtn && state.songId !== songBtn.dataset.song && !e.target.closest('[data-fav]') && !e.target.closest('[data-scaletta-remove]') && !e.target.closest('[data-scaletta-add]')) {
     state.returnTo = { view: state.view, category: state.category,
       query: state.query, scroll: window.scrollY };
-    state.songId = songBtn.dataset.song; state.transpose = 0;
+    state.songId = songBtn.dataset.song; state.transpose = transposeMemory[state.songId] ?? 0;
     recent = [state.songId, ...recent.filter((x) => x !== state.songId)].slice(0, 8);
     localStorage.setItem('canti_recent', JSON.stringify(recent));
     render();
@@ -355,6 +380,7 @@ function songRow(song) {
   return `<button type="button" class="song-row" data-song="${esc(song.id)}">
     <span><b>${esc(song.title)}</b><br>
       <span class="muted">${esc(cats(song).join(' · '))} · ${esc(song.author)}</span></span>
+    <span class="fav" data-scaletta-add="${esc(song.id)}" title="Aggiungi alla scaletta">${scaletta.includes(song.id) ? '📋✓' : '📋'}</span>
     <span class="fav" data-fav="${esc(song.id)}" title="Preferito">${favorites.has(song.id) ? '⭐' : '☆'}</span>
     <span class="tag">${esc(keyName(keyPc(song.key), isMinorKey(song.key), state.notation))}</span>
   </button>`;
@@ -368,7 +394,7 @@ function wireRows(rerender) {
     button.addEventListener('click', () => {
       state.returnTo = { view: state.view, category: state.category,
         query: state.query, scroll: window.scrollY };
-      state.songId = button.dataset.song; state.transpose = 0; render();
+      state.songId = button.dataset.song; state.transpose = transposeMemory[state.songId] ?? 0; render();
       window.scrollTo(0, 0);
     }));
 }
@@ -398,14 +424,18 @@ function renderHome() {
     </div>
     ${recent.length ? `<section class="area area-recent"><details class="fav-group"><summary>🕘 Ultimi aperti <span class="tag">${recent.length}</span></summary>
       ${recent.map((id) => songs.find((x) => x.id === id)).filter(Boolean).map(songRow).join('')}</details></section>` : ''}
-    ${scaletta.length ? `<section class="area area-scaletta"><h3>📋 Scaletta della celebrazione</h3>
+    <section class="area area-scaletta"><h3>📋 Scaletta della celebrazione</h3>
+    ${scaletta.length ? `
       ${scaletta.map((id) => songs.find((x) => x.id === id)).filter(Boolean)
         .map((song, i) => `<button type="button" class="song-row" data-song="${esc(song.id)}">
           <span><b>${i + 1}. ${esc(song.title)}</b><br>
           <span class="muted">${esc(cats(song).join(', '))}</span></span>
+          <span class="fav" data-scaletta-move="${esc(song.id)}" data-dir="-1" title="Sposta su">↑</span>
+          <span class="fav" data-scaletta-move="${esc(song.id)}" data-dir="1" title="Sposta giù">↓</span>
           <span class="fav" data-scaletta-remove="${esc(song.id)}" title="Togli dalla scaletta">✕</span>
           </button>`).join('')}
-      <button type="button" class="btn" id="scaletta-clear">Svuota scaletta</button></section>` : ''}
+      <button type="button" class="btn" id="scaletta-clear">Svuota scaletta</button>`
+      : '<p class="muted">Vuota: apri un canto e tocca 📋, o tocca 📋 in un elenco.</p>'}</section>
     ${favs.length ? `<section class="area area-fav"><h3>⭐ Preferiti per parte della Messa</h3>
       ${groups.map(([cat, list]) => `<details class="fav-group"><summary>${esc(cat)} <span class="tag">${list.length}</span></summary>${list.map(songRow).join('')}</details>`).join('')}</section>`
       : '<p class="muted">Metti una stellina ☆ ai canti che usi: qui li ritrovi raggruppati per parte della Messa.</p>'}
@@ -489,7 +519,7 @@ view.querySelector('#search').addEventListener('input', (e) => {
     button.addEventListener('click', () => {
       state.returnTo = { view: state.view, category: state.category,
         query: state.query, scroll: window.scrollY };
-      state.songId = button.dataset.song; state.transpose = 0; render();
+      state.songId = button.dataset.song; state.transpose = transposeMemory[state.songId] ?? 0; render();
       window.scrollTo(0, 0);
     }));
 }
@@ -567,6 +597,8 @@ function renderSong(song) {
       <button type="button" class="tap-zone right" id="page-next"
               aria-label="Pagina successiva"></button>
     </div>
+    ${localStorage.getItem('canti_hint') ? '' :
+      '<p class="hint" id="hint">Tocca ai bordi o scorri lateralmente per voltare pagina · pizzica per ingrandire · −/+ cambia tonalità di un semitono · 📋 scaletta · ⛶ adatta a una pagina</p>'}
     <div class="page-bar no-print">
       <button type="button" class="btn btn-mini" id="back" aria-label="Home, indice dei canti">🏠</button>
       <button type="button" class="btn btn-mini" id="down" aria-label="Abbassa tonalità">−</button>
@@ -579,7 +611,9 @@ function renderSong(song) {
       <button type="button" class="btn btn-mini${scaletta.includes(song.id) ? ' active' : ''}" id="scaletta-song" title="Scaletta della celebrazione">📋</button>
       ${nextInScaletta(song.id)
         ? '<button type="button" class="btn btn-mini" id="scaletta-next" title="Canto successivo in scaletta">⏭</button>' : ''}
-      <button type="button" class="btn btn-mini" id="fit-page" aria-label="Massimizza nella pagina">⛶</button>
+      <button type="button" class="btn btn-mini" id="font-minus" title="Testo più piccolo">A−</button>
+      <button type="button" class="btn btn-mini" id="font-plus" title="Testo più grande">A+</button>
+      <button type="button" class="btn btn-mini" id="fit-page" title="Adatta a una pagina" aria-label="Adatta a una pagina">⛶</button>
     </div>`;
   const on = (id, fn) => view.querySelector(id).addEventListener('click', fn);
   on('#back', () => {
@@ -592,9 +626,19 @@ function renderSong(song) {
     render();
     if (back) requestAnimationFrame(() => window.scrollTo(0, back.scroll));
   });
-  on('#down', () => { state.transpose -= 1; render(); });
-  on('#up', () => { state.transpose += 1; render(); });
+  on('#down', () => { state.transpose -= 1;
+    transposeMemory[song.id] = state.transpose;
+    localStorage.setItem('canti_transpose', JSON.stringify(transposeMemory));
+    render(); });
+  on('#up', () => { state.transpose += 1;
+    transposeMemory[song.id] = state.transpose;
+    localStorage.setItem('canti_transpose', JSON.stringify(transposeMemory));
+    render(); });
   on('#fit-page', () => fitToPage());
+  on('#font-minus', () => { state.fontScale = Math.max(.6, state.fontScale - .1);
+    localStorage.setItem('canti_font', state.fontScale); render(); });
+  on('#font-plus', () => { state.fontScale = Math.min(2.2, state.fontScale + .1);
+    localStorage.setItem('canti_font', state.fontScale); render(); });
   on('#scaletta-song', () => {
     if (scaletta.includes(song.id)) scaletta = scaletta.filter((x) => x !== song.id);
     else scaletta.push(song.id);
@@ -603,6 +647,9 @@ function renderSong(song) {
   view.querySelector('#scaletta-next')?.addEventListener('click', () => {
     const next = nextInScaletta(song.id);
     if (next) { state.songId = next; state.transpose = 0; state.page = 0; render(); }
+  });
+  view.querySelector('#hint')?.addEventListener('click', (e) => {
+    localStorage.setItem('canti_hint', '1'); e.target.remove();
   });
   setupPager();
   setupPinch();
@@ -628,6 +675,9 @@ function fitToPage() {
   state.page = 0;
   localStorage.setItem('canti_font', String(state.fontScale));
   bodyEl.style.setProperty('--fs', state.fontScale);
+  view.querySelector('#hint')?.addEventListener('click', (e) => {
+    localStorage.setItem('canti_hint', '1'); e.target.remove();
+  });
   setupPager();
 }
 
@@ -706,7 +756,7 @@ function render() {
 }
 
 document.querySelector('#credits').textContent =
-  'Libro dei Canti v1.12.8 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
+  'Libro dei Canti v1.13.0 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
   + 'Canti tradizionali e di pubblico dominio; armonizzazioni per chitarra.';
 setNotation(state.notation);
 if ('serviceWorker' in navigator) {

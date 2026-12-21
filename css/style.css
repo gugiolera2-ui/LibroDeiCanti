@@ -191,3 +191,7 @@ html { background: var(--bg); }
 .area-fav { background: var(--accent-soft); }
 .area-scaletta { border-color: var(--accent); }
 .area-recent, .area-sections { background: transparent; }
+.fav { display: inline-flex; align-items: center; justify-content: center;
+  min-width: 44px; min-height: 44px; font-size: 1.15rem; }
+.hint { margin: 0; padding: 8px 12px; background: var(--accent-soft);
+  color: var(--text); font-size: .85rem; text-align: center; cursor: pointer; }
