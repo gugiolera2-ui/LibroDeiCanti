@@ -605,7 +605,6 @@ function renderSong(song) {
       <span class="key-mini">${esc(keyName(targetPc, minor, state.notation))}</span>
       <button type="button" class="btn btn-mini" id="up" aria-label="Alza tonalità">+</button>
       <span id="page-label">1</span>
-      <div class="page-track"><div id="page-fill"></div></div>
       <button type="button" class="btn btn-mini" id="fav-song" title="Preferito">${favorites.has(song.id) ? '⭐' : '☆'}</button>
       <button type="button" class="btn btn-mini" id="edit-song" title="Modifica canto">✏️</button>
       <button type="button" class="btn btn-mini${scaletta.includes(song.id) ? ' active' : ''}" id="scaletta-song" title="Scaletta della celebrazione">📋</button>
@@ -756,7 +755,7 @@ function render() {
 }
 
 document.querySelector('#credits').textContent =
-  'Libro dei Canti v1.13.0 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
+  'Libro dei Canti v1.13.1 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
   + 'Canti tradizionali e di pubblico dominio; armonizzazioni per chitarra.';
 setNotation(state.notation);
 if ('serviceWorker' in navigator) {
