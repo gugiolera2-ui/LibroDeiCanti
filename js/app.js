@@ -39,7 +39,7 @@ const allSongs = () => [...SONGS, ...importedSongs]
   .map((s) => (songEdits[s.id] ? { ...s, ...songEdits[s.id] } : s));
 const state = {
   notation: localStorage.getItem('canti_notation') ?? 'it',
-  query: '', category: 'all', view: 'home', songId: null, transpose: 0, fontScale: Number(localStorage.getItem('canti_font') ?? 1) || 1,
+  query: '', category: 'all', view: 'home', songId: null, returnTo: null, transpose: 0, fontScale: Number(localStorage.getItem('canti_font') ?? 1) || 1,
   theme: localStorage.getItem('canti_theme') ?? 'pergamena', page: 0,
 };
 
@@ -182,6 +182,8 @@ document.addEventListener('click', (e) => {
   }
   const songBtn = e.target.closest('[data-song]');
   if (songBtn && !e.target.closest('[data-fav]') && !e.target.closest('[data-scaletta-remove]')) {
+    state.returnTo = { view: state.view, category: state.category,
+      query: state.query, scroll: window.scrollY };
     state.songId = songBtn.dataset.song; state.transpose = 0;
     recent = [state.songId, ...recent.filter((x) => x !== state.songId)].slice(0, 8);
     localStorage.setItem('canti_recent', JSON.stringify(recent));
@@ -294,6 +296,8 @@ function wireRows(rerender) {
     }));
   view.querySelectorAll('[data-song]').forEach((button) =>
     button.addEventListener('click', () => {
+      state.returnTo = { view: state.view, category: state.category,
+        query: state.query, scroll: window.scrollY };
       state.songId = button.dataset.song; state.transpose = 0; render();
       window.scrollTo(0, 0);
     }));
@@ -413,6 +417,8 @@ view.querySelector('#search').addEventListener('input', (e) => {
     }));
   view.querySelectorAll('[data-song]').forEach((button) =>
     button.addEventListener('click', () => {
+      state.returnTo = { view: state.view, category: state.category,
+        query: state.query, scroll: window.scrollY };
       state.songId = button.dataset.song; state.transpose = 0; render();
       window.scrollTo(0, 0);
     }));
@@ -506,7 +512,16 @@ function renderSong(song) {
       <button type="button" class="btn btn-mini" id="fit-page" aria-label="Massimizza nella pagina">⛶</button>
     </div>`;
   const on = (id, fn) => view.querySelector(id).addEventListener('click', fn);
-  on('#back', () => { state.songId = null; state.page = 0; render(); });
+  on('#back', () => {
+    state.songId = null; state.page = 0;
+    const back = state.returnTo;
+    if (back) {
+      state.view = back.view; state.category = back.category;
+      state.query = back.query;
+    }
+    render();
+    if (back) requestAnimationFrame(() => window.scrollTo(0, back.scroll));
+  });
   on('#down', () => { state.transpose -= 1; render(); });
   on('#up', () => { state.transpose += 1; render(); });
   on('#fit-page', () => fitToPage());
@@ -621,7 +636,7 @@ function render() {
 }
 
 document.querySelector('#credits').textContent =
-  'Libro dei Canti v1.12.2 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
+  'Libro dei Canti v1.12.3 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
   + 'Canti tradizionali e di pubblico dominio; armonizzazioni per chitarra.';
 setNotation(state.notation);
 if ('serviceWorker' in navigator) {
