@@ -184,3 +184,4 @@ body.song-open main { padding: 0; }
 .filters { grid-template-columns: 1fr; }
 @media (min-width: 560px) { .filters { grid-template-columns: 1fr 180px; } }
 .letter { margin: 14px 0 4px; color: var(--muted); }
+html { background: var(--bg); }
