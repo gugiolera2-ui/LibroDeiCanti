@@ -207,3 +207,5 @@ body.song-open .hint, body.song-open .page-bar { flex: 0 0 auto; }
 @media (max-width: 560px) { .page-track { display: none; } }
 @media print { body.song-open main { display: block; height: auto; } }
 #back { margin-right: 14px; }
+dialog .controls { position: static; background: transparent; }
+dialog#settings { max-height: 92dvh; overflow-y: auto; }
