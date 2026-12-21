@@ -14,6 +14,12 @@ catch { songEdits = {}; }
 let favorites = new Set();
 try { favorites = new Set(JSON.parse(localStorage.getItem('canti_favorites') ?? '[]')); }
 catch { favorites = new Set(); }
+let scaletta = [];
+try { scaletta = JSON.parse(localStorage.getItem('canti_scaletta') ?? '[]'); }
+catch { scaletta = []; }
+function saveScaletta() {
+  localStorage.setItem('canti_scaletta', JSON.stringify(scaletta));
+}
 function toggleFavorite(id) {
   if (favorites.has(id)) favorites.delete(id); else favorites.add(id);
   localStorage.setItem('canti_favorites', JSON.stringify([...favorites]));
@@ -154,8 +160,17 @@ document.addEventListener('click', (e) => {
   if (favStar && state.view === 'home') {
     e.stopPropagation(); toggleFavorite(favStar.dataset.fav); renderHome(); return;
   }
+  const removeBtn = e.target.closest('[data-scaletta-remove]');
+  if (removeBtn) {
+    e.stopPropagation();
+    scaletta = scaletta.filter((x) => x !== removeBtn.dataset.scalettaRemove);
+    saveScaletta(); renderHome(); return;
+  }
+  if (e.target.id === 'scaletta-clear') {
+    scaletta = []; saveScaletta(); renderHome(); return;
+  }
   const songBtn = e.target.closest('[data-song]');
-  if (songBtn && !e.target.closest('[data-fav]')) {
+  if (songBtn && !e.target.closest('[data-fav]') && !e.target.closest('[data-scaletta-remove]')) {
     state.songId = songBtn.dataset.song; state.transpose = 0; render();
     window.scrollTo(0, 0); return;
   }
@@ -293,6 +308,14 @@ function renderHome() {
     <div class="filters">
       <input id="search" type="search" placeholder="Cerca un canto…" value="${esc(state.query)}">
     </div>
+    ${scaletta.length ? `<h3>📋 Scaletta della celebrazione</h3>
+      ${scaletta.map((id, i) => { const song = songs.find((x) => x.id === id);
+        return song ? `<button type="button" class="song-row" data-song="${esc(id)}">
+          <span><b>${i + 1}. ${esc(song.title)}</b><br>
+          <span class="muted">${esc(cats(song).join(', '))}</span></span>
+          <span class="fav" data-scaletta-remove="${esc(id)}" title="Togli dalla scaletta">✕</span>
+          </button>` : ''; }).join('')}
+      <button type="button" class="btn" id="scaletta-clear">Svuota scaletta</button>` : ''}
     ${favs.length ? `<h3>⭐ Preferiti per parte della Messa</h3>
       ${groups.map(([cat, list]) => `<details class="fav-group"><summary>${esc(cat)} <span class="tag">${list.length}</span></summary>${list.map(songRow).join('')}</details>`).join('')}`
       : '<p class="muted">Metti una stellina ☆ ai canti che usi: qui li ritrovi raggruppati per parte della Messa.</p>'}
@@ -448,6 +471,9 @@ function renderSong(song) {
       <div class="page-track"><div id="page-fill"></div></div>
       <button type="button" class="btn btn-mini" id="fav-song" title="Preferito">${favorites.has(song.id) ? '⭐' : '☆'}</button>
       <button type="button" class="btn btn-mini" id="edit-song" title="Modifica canto">✏️</button>
+      <button type="button" class="btn btn-mini" id="scaletta-song" title="Scaletta della celebrazione">${scaletta.includes(song.id) ? '📋✓' : '📋'}</button>
+      ${scaletta.includes(song.id) && scaletta.indexOf(song.id) < scaletta.length - 1
+        ? '<button type="button" class="btn btn-mini" id="scaletta-next" title="Canto successivo in scaletta">⏭</button>' : ''}
       <button type="button" class="btn btn-mini" id="fit-page" aria-label="Massimizza nella pagina">⛶</button>
     </div>`;
   const on = (id, fn) => view.querySelector(id).addEventListener('click', fn);
@@ -455,6 +481,15 @@ function renderSong(song) {
   on('#down', () => { state.transpose -= 1; render(); });
   on('#up', () => { state.transpose += 1; render(); });
   on('#fit-page', () => fitToPage());
+  on('#scaletta-song', () => {
+    if (scaletta.includes(song.id)) scaletta = scaletta.filter((x) => x !== song.id);
+    else scaletta.push(song.id);
+    saveScaletta(); render();
+  });
+  view.querySelector('#scaletta-next')?.addEventListener('click', () => {
+    const next = scaletta[scaletta.indexOf(song.id) + 1];
+    if (next) { state.songId = next; state.transpose = 0; state.page = 0; render(); }
+  });
   setupPager();
   setupPinch();
 }
@@ -557,7 +592,7 @@ function render() {
 }
 
 document.querySelector('#credits').textContent =
-  'Libro dei Canti v1.11.10 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
+  'Libro dei Canti v1.12.0 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
   + 'Canti tradizionali e di pubblico dominio; armonizzazioni per chitarra.';
 setNotation(state.notation);
 if ('serviceWorker' in navigator) {
