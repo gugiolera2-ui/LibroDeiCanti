@@ -41,3 +41,29 @@ test('ortografia nelle tonalità minori (relativa maggiore)', () => {
   // Maggiori invariate
   assert.equal(transposeChord('Fa', 1, 'it', 10, false), 'Solb');
 });
+
+import { transposeFreeChordLine } from '../js/chords.js';
+
+const freeText = (line, semi = 2, notation = 'it', target = 9, minor = false) => {
+  const segs = transposeFreeChordLine(line, semi, notation, target, minor);
+  return segs ? segs.map((s) => s.text).join('') : null;
+};
+
+test('accordi liberi: introduzioni, finali e righe di soli accordi', () => {
+  assert.equal(freeText('Intro: Fa Do Re-7'), 'Intro: Sol Re Mim7');
+  assert.equal(freeText('Fin: Sol Do Sol'), 'Fin: La Re La');
+  assert.equal(freeText('Strum. Si4 Si Do Re'), 'Strum. Do#4 Do# Re Mi');
+  assert.equal(freeText('Fa#-7 Si-7 La4 La'), 'Sol#m7 Do#m7 Si4 Si');
+  assert.equal(freeText('(Re Sol La)'), '(Mi La Si)');
+  assert.equal(freeText('INTRO: MI LA DO#- LA'), 'INTRO: Fa# Si Re#m Si');
+  // Suffissi staccati e barra-estensione non si perdono.
+  assert.equal(freeText('RE 7 MI- LA'), 'Mi7 Fa#m Si');
+  assert.equal(freeText('Intro: Re La4/7'), 'Intro: Mi Si4/7');
+  assert.equal(transposeChord('La4/7', 2, 'it', 9), 'Si4/7');
+  // Notazione internazionale anche sulle righe libere.
+  assert.equal(freeText('Intro: Fa Do', 0, 'int', 5), 'Intro: F C');
+  // Testo normale: nessuna trasposizione, nessuna riga libera.
+  assert.equal(freeText('Signore, ascolta la nostra preghiera'), null);
+  assert.equal(freeText('Fin. non ci lascia mai'), null);
+  assert.equal(freeText('E sia la pace, e sia la gioia'), null);
+});

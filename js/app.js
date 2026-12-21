@@ -1,7 +1,7 @@
 // Libro dei Canti — testi con accordi, trasposizione e notazione IT/INT.
 import { SONGS } from './songs.js';
 import {
-  capoSuggestion, isMinorKey, keyName, keyPc, transposeChord, parseChord } from './chords.js';
+  capoSuggestion, isMinorKey, keyName, keyPc, transposeChord, parseChord, transposeFreeChordLine } from './chords.js';
 
 const view = document.querySelector('#view');
 // Canti importati da pacchetti privati: vivono solo su questo telefono.
@@ -347,24 +347,14 @@ view.querySelector('#search').addEventListener('input', (e) => {
 }
 
 function renderLine(line, semitones, targetKeyPc, minor = false) {
-  // Introduzioni/finali con accordi in testo libero: "Int.: Fa Do Re-7"
-  // devono trasporre insieme agli altri accordi.
-  const intro = line.match(/^(\s*(?:int\.?|intro|introduzione|finale|interludio)\s*[:\-]?\s*)(.+)$/i);
-  if (intro && !line.includes('[')) {
-    const tokens = intro[2].split(/(\s+|,)/);
-    let chords = 0;
-    const html = tokens.map((tok) => {
-      const norm = tok.replace(/^(Do|Re|Mi|Fa|Sol|La|Si|DO|RE|MI|FA|SOL|LA|SI)(#|b)?-/, (m, r, a) =>
-        r[0].toUpperCase() + r.slice(1).toLowerCase() + (a ?? '') + 'm');
-      const up = norm.replace(/^(DO|RE|MI|FA|SOL|LA|SI)/, (r) =>
-        r[0] + r.slice(1).toLowerCase());
-      if (parseChord(up) && /^(Do|Re|Mi|Fa|Sol|La|Si)/.test(up)) {
-        chords += 1;
-        return `<span class="chord">${esc(transposeChord(up, semitones, state.notation, targetKeyPc, minor))}</span>`;
-      }
-      return esc(tok);
-    }).join('');
-    if (chords >= 2) return `<p class="song-line">${esc(intro[1])}${html}</p>`;
+  // Accordi in testo libero (introduzioni, finali, righe di soli
+  // accordi): si colorano e vengono trasposti con tutto il canto.
+  const free = transposeFreeChordLine(
+    line, semitones, state.notation, targetKeyPc, minor);
+  if (free) {
+    const html = free.map((seg) => (seg.chord
+      ? `<span class="chord">${esc(seg.text)}</span>` : esc(seg.text))).join('');
+    return `<p class="song-line">${html}</p>`;
   }
   if (/^(\[[^\]]+\]\s*)+$/.test(line.trim())) {
     return [...line.matchAll(/\[([^\]]+)\]/g)]
@@ -404,7 +394,7 @@ function renderSong(song) {
   const capo = capoSuggestion(((targetPc % 12) + 12) % 12, minor);
   const body = song.body.split('\n').map((line) => {
     if (!line.trim()) return '<div class="stanza-gap"></div>';
-    if (/^(Rit\.|Ritornello|Strofa|Coro)/i.test(line.trim())) {
+    if (/^(Rit\.|Ritornello|Strofa|Coro)/i.test(line.trim()) && !line.includes('[')) {
       return `<p class="section-label">${esc(line.trim())}</p>`;
     }
     return renderLine(line, state.transpose, targetPc, minor);
@@ -543,7 +533,7 @@ function render() {
 }
 
 document.querySelector('#credits').textContent =
-  'Libro dei Canti v1.11.5 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
+  'Libro dei Canti v1.11.6 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
   + 'Canti tradizionali e di pubblico dominio; armonizzazioni per chitarra.';
 setNotation(state.notation);
 if ('serviceWorker' in navigator) {

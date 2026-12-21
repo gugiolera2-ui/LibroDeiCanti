@@ -15,11 +15,15 @@ export function parseChord(text) {
   const pc = IT_ROOTS[rootName] ?? INT_ROOTS[rootName];
   if (pc === undefined) return null;
   let bassPc = null;
+  let suffix = m[3] ?? '';
   if (m[4]) {
     const b = m[4].match(/^(Do|Re|Mi|Fa|Sol|La|Si|C|D|E|F|G|A|B)(#|b)?$/);
     if (b) bassPc = IT_ROOTS[b[1]+(b[2]??'')] ?? INT_ROOTS[b[1]+(b[2]??'')];
+    // "La4/7", "Do7/4": dopo la barra non c'è un basso ma un'estensione:
+    // va conservata nel suffisso, non persa nella trasposizione.
+    else suffix += '/' + m[4];
   }
-  return { pc, suffix: m[3] ?? '', bassPc };
+  return { pc, suffix, bassPc };
 }
 
 export function keyPc(keyName) {
@@ -74,4 +78,115 @@ export function capoSuggestion(targetPc, minor) {
     }
   });
   return best ? { shape: best.shape, capo: best.capo } : null;
+}
+
+/**
+ * Righe di accordi in testo libero, senza parentesi quadre ChordPro:
+ * introduzioni/finali ("Intro: Fa Do Re-7", "Fin: Sol Do Sol",
+ * "Strum. Si4 Si Do Re") e righe di soli accordi sopra il verso
+ * ("Fa#-7 Si-7 La4 La", "(Re Sol La)").
+ * Nei canzonieri importati sono centinaia: devono colorarsi e
+ * trasporre insieme agli altri accordi, non restare testo morto.
+ * Restituisce segmenti [{text, chord}] già trasposti, oppure null
+ * se la riga non è una riga di accordi liberi (testo normale).
+ */
+const FREE_LABEL = /^(\s*(?:int\.?|intro|introduzione|finale|fin\.?|interludio|strum\.?|strumentale|stacco|riff|assolo|ponte|bridge|musicale|muto|oppure)\b\s*(?:con chitarra)?\s*[:\-]?\s*)(.*)$/i;
+const FREE_ROOT = '(?:Do|Re|Mi|Fa|Sol|La|Si|C|D|E|F|G|A|B)';
+const FREE_CHORD = new RegExp(
+  `^(${FREE_ROOT})(#|b)?(-|m|min|maj|dim|aug)?(\\d{0,2})(\\+|sus[24]?|add\\d+|°)?(\\([^)]*\\))?` +
+  `(?:\\/(${FREE_ROOT})(#|b)?|\\/(\\d+|#\\d+))?$`, 'i');
+
+function titleRoot(root) {
+  return root.length === 1 ? root.toUpperCase()
+    : root[0].toUpperCase() + root.slice(1).toLowerCase();
+}
+
+// Normalizza un accordo libero ("RE-7" -> "Rem7", "Sol/re" -> "Sol/Re")
+// e lo traspone; null se il token non è un accordo in senso stretto
+// (così "Signore", "Solo", "Siamo" non vengono scambiati per accordi).
+function transposeFreeToken(core, semitones, notation, targetKeyPc, minor) {
+  // Alternativa tra parentesi attaccata: "Sol(La)", "La(Sol"
+  const alt = core.match(/^(.+?)\((.+?)\)?$/);
+  if (alt && !/^\d/.test(alt[2])) {
+    const a = transposeFreeToken(alt[1], semitones, notation, targetKeyPc, minor);
+    const b = transposeFreeToken(alt[2], semitones, notation, targetKeyPc, minor);
+    if (a && b) return `${a}(${b})`;
+  }
+  // Due accordi attaccati col trattino: "FA#-LA" = Fa#m La, "Mi-Re" = Mim Re
+  const joined = core.match(new RegExp(`^(${FREE_ROOT}(?:#|b)?)-(${FREE_ROOT}.*)$`, 'i'));
+  if (joined && !core.includes('/')) {
+    const a = transposeFreeToken(joined[1] + '-', semitones, notation, targetKeyPc, minor);
+    const b = transposeFreeToken(joined[2], semitones, notation, targetKeyPc, minor);
+    if (a && b) return `${a} ${b}`;
+  }
+  const trailingMinor = /\d-$/.test(core);
+  const m = (trailingMinor ? core.slice(0, -1) : core).match(FREE_CHORD);
+  if (!m) return null;
+  const root = titleRoot(m[1]);
+  const accidental = (m[2] ?? '').toLowerCase(); // "SiB" = Sib
+  if (IT_ROOTS[root + accidental] === undefined
+      && INT_ROOTS[root + accidental] === undefined) return null;
+  const quality = (m[3] === '-' || trailingMinor) ? 'm' : (m[3] ?? '').toLowerCase();
+  const bass = m[7] ? '/' + titleRoot(m[7]) + (m[8] ?? '').toLowerCase()
+    : (m[9] ? '/' + m[9] : '');
+  const normalized = root + accidental + quality + (m[4] ?? '')
+    + (m[5] ?? '').toLowerCase() + (m[6] ?? '') + bass;
+  return transposeChord(normalized, semitones, notation, targetKeyPc, minor);
+}
+
+export function transposeFreeChordLine(line, semitones, notation = 'it', targetKeyPc = null, minor = false) {
+  if (line.includes('[')) return null; // ChordPro: gestito altrove
+  const label = line.match(FREE_LABEL);
+  const rest = label ? label[2] : line;
+  const tokens = rest.split(/(\s+|,)/).filter((t) => t !== '');
+  const segments = [];
+  if (label) segments.push({ text: label[1], chord: false });
+  let chords = 0;
+  let others = 0;
+  let markedSingle = false;
+  for (const tok of tokens) {
+    if (/^(\s+|,)$/.test(tok)) { segments.push({ text: tok, chord: false }); continue; }
+    // Suffisso staccato dall'estrazione PDF: "RE 7", "Do 7", "Mi4 /7",
+    // "La -" (Lam), "Sol# dim": si riattacca all'accordo precedente.
+    if (/^(?:3|4|6|7|9|11|13|7\+|\/7|\/9|-|#|\/|dim|aug|sus[24]?)$/i.test(tok)
+        || /^\/(?:Do|Re|Mi|Fa|Sol|La|Si)(?:#|b)?$/i.test(tok)) {
+      const prev = [...segments].reverse().find((s) => s.chord);
+      if (prev) {
+        // Toglie il separatore appena aggiunto e fonde il suffisso.
+        while (segments.length && !segments[segments.length - 1].chord
+               && /^(\s+|,)$/.test(segments[segments.length - 1].text)) segments.pop();
+        prev.text += tok === '-' ? 'm' : tok.toLowerCase();
+        continue;
+      }
+    }
+    if (/^\(?(?:x\d+|\d+v|\d+°)\)?$/i.test(tok)) {
+      segments.push({ text: tok, chord: false }); continue; // (x2), 2v: neutri
+    }
+    const parts = tok.match(/^([(\[]*)(.+?)([)\].,;:!?]*)$/);
+    const transposed = parts
+      ? transposeFreeToken(parts[2], semitones, notation, targetKeyPc, minor) : null;
+    if (transposed) {
+      chords += 1;
+      if (parts[1] || /[#b\d+\-]/.test(parts[2])) markedSingle = true;
+      if (parts[1]) segments.push({ text: parts[1], chord: false });
+      segments.push({ text: transposed, chord: true });
+      if (parts[3]) segments.push({ text: parts[3], chord: false });
+    } else {
+      others += 1;
+      segments.push({ text: tok, chord: false });
+    }
+  }
+  if (!chords) return null;
+  // Con etichetta basta un accordo; senza, la riga deve essere di soli
+  // accordi (almeno due, o uno solo ma inequivocabile: "(Si)", "SI7").
+  if (label) {
+    // Un solo accordo con testo intorno è più probabilmente una parola
+    // del verso ("Finale: il creato la tua voce…", dove "la" non è un
+    // accordo): con altro testo servono almeno due accordi.
+    if (chords >= 2 || !others) return segments;
+    return null;
+  }
+  if (others) return null;
+  if (chords >= 2 || markedSingle) return segments;
+  return null;
 }
