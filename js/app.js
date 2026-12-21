@@ -332,10 +332,10 @@ view.querySelector('#search').addEventListener('input', (e) => {
     }));
 }
 
-function renderLine(line, semitones, targetKeyPc) {
+function renderLine(line, semitones, targetKeyPc, minor = false) {
   if (/^(\[[^\]]+\]\s*)+$/.test(line.trim())) {
     return [...line.matchAll(/\[([^\]]+)\]/g)]
-      .map((m) => `<span class="chord">${esc(transposeChord(m[1], semitones, state.notation, targetKeyPc))}</span>`)
+      .map((m) => `<span class="chord">${esc(transposeChord(m[1], semitones, state.notation, targetKeyPc, minor))}</span>`)
       .join(' ');
   }
   // ChordPro: [Accordo]sillaba — ogni accordo sopra la sua sillaba.
@@ -343,7 +343,7 @@ function renderLine(line, semitones, targetKeyPc) {
   let html = '';
   let pendingChord = null;
   const flush = (text) => {
-    html += `<span class="chorded"><span class="chord">${pendingChord ? esc(transposeChord(pendingChord, semitones, state.notation, targetKeyPc)) : ''}</span><span class="syllable">${esc(text)}</span></span>`;
+    html += `<span class="chorded"><span class="chord">${pendingChord ? esc(transposeChord(pendingChord, semitones, state.notation, targetKeyPc, minor)) : ''}</span><span class="syllable">${esc(text)}</span></span>`;
     pendingChord = null;
   };
   for (const part of parts) {
@@ -374,7 +374,7 @@ function renderSong(song) {
     if (/^(Rit\.|Ritornello|Strofa|Coro)/i.test(line.trim())) {
       return `<p class="section-label">${esc(line.trim())}</p>`;
     }
-    return renderLine(line, state.transpose, targetPc);
+    return renderLine(line, state.transpose, targetPc, minor);
   }).join('');
   // Solo pagine, come un ePub: barra minima in basso, tutto il resto
   // è la pagina del canto. Comandi secondari nella rotella.
@@ -384,7 +384,7 @@ function renderSong(song) {
         <h2 class="song-title">${esc(song.title)}</h2>
         <p class="muted song-meta">${esc(song.category)} · tonalità
           ${esc(keyName(targetPc, minor, state.notation))}${capo
-            ? ` · 🎸 capo ${capo.capo}° in ${esc(keyName(capo.shape, false, state.notation))}` : ''}</p>
+            ? ` · 🎸 capo ${capo.capo}° in ${esc(keyName(capo.shape, minor, state.notation))}` : ''}</p>
         ${body}
       </div>
       <button type="button" class="tap-zone left" id="page-prev"
@@ -510,7 +510,7 @@ function render() {
 }
 
 document.querySelector('#credits').textContent =
-  'Libro dei Canti v1.11.2 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
+  'Libro dei Canti v1.11.3 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
   + 'Canti tradizionali e di pubblico dominio; armonizzazioni per chitarra.';
 setNotation(state.notation);
 if ('serviceWorker' in navigator) {

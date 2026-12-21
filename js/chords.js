@@ -36,10 +36,17 @@ function spell(pc, notation, preferFlat) {
 }
 
 /** Traspone un accordo di N semitoni e lo scrive nella notazione scelta. */
-export function transposeChord(text, semitones, notation = 'it', targetKeyPc = null) {
+// L'ortografia (diesis/bemolli) segue l'armatura: per le tonalità
+// minori conta la relativa maggiore (una terza minore sopra).
+function preferFlats(keyPc, minor) {
+  const rel = (((keyPc + (minor ? 3 : 0)) % 12) + 12) % 12;
+  return FLAT_KEYS.has(rel);
+}
+
+export function transposeChord(text, semitones, notation = 'it', targetKeyPc = null, minor = false) {
   const chord = parseChord(text);
   if (!chord) return text;
-  const preferFlat = targetKeyPc !== null && FLAT_KEYS.has(((targetKeyPc % 12) + 12) % 12);
+  const preferFlat = targetKeyPc !== null && preferFlats(targetKeyPc, minor);
   let out = spell(chord.pc + semitones, notation, preferFlat) + chord.suffix;
   if (chord.bassPc !== null && chord.bassPc !== undefined) {
     out += '/' + spell(chord.bassPc + semitones, notation, preferFlat);
@@ -48,18 +55,23 @@ export function transposeChord(text, semitones, notation = 'it', targetKeyPc = n
 }
 
 export function keyName(pc, minor, notation = 'it') {
-  const preferFlat = FLAT_KEYS.has(((pc % 12) + 12) % 12);
+  const preferFlat = preferFlats(pc, minor);
   return spell(pc, notation, preferFlat) + (minor ? 'm' : '');
 }
 
 /** Suggerimento capotasto: forma facile + capo per arrivare alla tonalità. */
 const EASY_SHAPES = [0, 7, 2, 9, 4, 5]; // Do Sol Re La Mi Fa
+const EASY_MINOR_SHAPES = [9, 4, 2, 11]; // Lam Mim Rem Sim
 export function capoSuggestion(targetPc, minor) {
-  if (minor) return null;
   let best = null;
-  for (const shape of EASY_SHAPES) {
+  const shapes = minor ? EASY_MINOR_SHAPES : EASY_SHAPES;
+  shapes.forEach((shape, i) => {
     const capo = (((targetPc - shape) % 12) + 12) % 12;
-    if (capo > 0 && capo <= 7 && (!best || capo < best.capo)) best = { shape, capo };
-  }
-  return best;
+    // Forme aperte prima dei barrè (Sim), anche con capo più alto.
+    const score = capo + (minor ? i * 2 : 0);
+    if (capo > 0 && capo <= 7 && (!best || score < best.score)) {
+      best = { shape, capo, score };
+    }
+  });
+  return best ? { shape: best.shape, capo: best.capo } : null;
 }
