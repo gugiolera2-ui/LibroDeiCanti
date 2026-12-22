@@ -681,7 +681,10 @@ function renderList() {
   const categories = [...new Set(allSongs().flatMap(cats))].sort();
   const norm = (t) => t.toLowerCase().normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '').replace(/['’]/g, ' ');
-  const fold = (t) => norm(t).replace(/j/g, 'i');
+  // Accordi e punteggiatura via: «terr[Sol]a, silenziosa» si trova
+  // scrivendo «terra silenziosa».
+  const fold = (t) => norm(t.replace(/\[[^\]]*\]/g, '')).replace(/j/g, 'i')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
   const query = fold(state.query).trim();
   const inCat = (song) => (state.tempo === 'all' || inTempo(song, state.tempo))
     && (state.category === 'all' || (state.category === '⭐ Preferiti'
@@ -691,7 +694,12 @@ function renderList() {
     const title = fold(song.title);
     if (title.includes(query)) return 3;
     if (query.split(/\s+/).every((w) => title.includes(w))) return 2;
-    return fold(song.body).includes(query) ? 1 : 0;
+    const body = fold(song.body);
+    if (body.includes(query)) return 1;
+    // Ricordo impreciso: tutte le parole, anche non di fila.
+    const words = query.split(' ').filter((w) => w.length > 2);
+    const all = new Set(body.split(' '));
+    return words.length > 1 && words.every((w) => all.has(w)) ? .5 : 0;
   };
   const results = allSongs().filter(inCat)
     .map((song) => [score(song), song]).filter(([n]) => n > 0)
@@ -1111,7 +1119,7 @@ function render() {
 }
 
 document.querySelector('#credits').textContent =
-  'Libro dei Canti v1.17.0 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
+  'Libro dei Canti v1.17.1 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
   + 'Canti tradizionali e di pubblico dominio; armonizzazioni per chitarra.';
 // --- Banca dati Locale/Online ---
 // Il modo Online si salva solo dopo un collegamento riuscito: se il
