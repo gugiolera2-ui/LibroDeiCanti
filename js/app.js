@@ -195,6 +195,19 @@ function openEditor() {
   document.querySelector('#edit-errors').textContent = '';
   editDialog.showModal();
 }
+// L'intestazione di un elenco aperto resta ferma sotto il titolo dell'app.
+// Chiudendolo da in fondo, si torna alla sua riga invece di restare spersi.
+const header = document.querySelector('header');
+new ResizeObserver(() => document.documentElement.style
+  .setProperty('--header-h', `${header.offsetHeight}px`)).observe(header);
+view.addEventListener('click', (e) => {
+  const summary = e.target.closest('.area > details[open] > summary');
+  if (!summary) return;
+  const group = summary.parentElement;
+  if (group.getBoundingClientRect().top < header.offsetHeight) {
+    requestAnimationFrame(() => group.scrollIntoView({ block: 'start' }));
+  }
+});
 document.addEventListener('click', (e) => {
   const sectionBtn = e.target.closest('[data-section]');
   if (sectionBtn) {
@@ -217,7 +230,7 @@ document.addEventListener('click', (e) => {
   if (removeBtn) {
     e.stopPropagation();
     scaletta = scaletta.filter((x) => x !== removeBtn.dataset.scalettaRemove);
-    saveScaletta(); state.songId = null; renderHome(); return;
+    saveScaletta(); state.songId = null; render(); return;
   }
   if (e.target.id === 'scaletta-clear') {
     if (confirm('Svuotare la scaletta della celebrazione?')) {
@@ -233,7 +246,7 @@ document.addEventListener('click', (e) => {
     const j = i + Number(moveBtn.dataset.dir);
     if (i >= 0 && j >= 0 && j < scaletta.length) {
       [scaletta[i], scaletta[j]] = [scaletta[j], scaletta[i]];
-      saveScaletta(); state.songId = null; renderHome();
+      saveScaletta(); state.songId = null; render();
     }
     return;
   }
@@ -534,7 +547,7 @@ function renderHome() {
     </div>
     ${recent.length ? `<section class="area area-recent"><details class="fav-group"><summary>🕘 Ultimi aperti <span class="tag">${recent.length}</span></summary>
       ${recent.map((id) => songs.find((x) => x.id === id)).filter(Boolean).map(songRow).join('')}</details></section>` : ''}
-    <section class="area area-scaletta"><h3>📋 Scaletta della celebrazione</h3>
+    <section class="area area-scaletta"><details class="fav-group"><summary>📋 Scaletta della celebrazione <span class="tag">${scaletta.length}</span></summary>
     ${scaletta.length ? `
       ${scaletta.map((id) => songs.find((x) => x.id === id)).filter(Boolean)
         .map((song, i, list) => `<button type="button" class="song-row" data-song="${esc(song.id)}">
@@ -554,7 +567,7 @@ function renderHome() {
       ${scalette.map((s, i) => `<div class="saved-row"><span><b>${esc(itDate(s.date))}${s.name ? ` · ${esc(s.name)}` : ''}</b><br>
         <span class="muted">${s.ids.length} canti</span></span>
         <button type="button" class="btn" data-load="${i}">Apri</button>
-        <button type="button" class="btn" data-delete="${i}" aria-label="Elimina">🗑️</button></div>`).join('')}</details>` : ''}</section>
+        <button type="button" class="btn" data-delete="${i}" aria-label="Elimina">🗑️</button></div>`).join('')}</details>` : ''}</details></section>
     ${favs.length ? `<section class="area area-fav"><h3>⭐ Preferiti per parte della Messa</h3>
       ${groups.map(([cat, list]) => `<details class="fav-group"><summary>${esc(cat)} <span class="tag">${list.length}</span></summary>${list.map(songRow).join('')}</details>`).join('')}</section>`
       : '<p class="muted">Metti una stellina ☆ ai canti che usi: qui li ritrovi raggruppati per parte della Messa.</p>'}
@@ -1155,7 +1168,7 @@ function render() {
 }
 
 document.querySelector('#credits').textContent =
-  'Libro dei Canti v1.18.0 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
+  'Libro dei Canti v1.19.0 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
   + 'Canti tradizionali e di pubblico dominio; armonizzazioni per chitarra.';
 // --- Banca dati Locale/Online ---
 // Il modo Online si salva solo dopo un collegamento riuscito: se il
