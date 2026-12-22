@@ -230,3 +230,17 @@ dialog#settings { max-height: 92dvh; overflow-y: auto; }
 #link-dialog label { display: block; }
 #link-dialog input { width: 100%; box-sizing: border-box; padding: 10px; }
 #link-dialog .controls { position: static; background: transparent; }
+
+.song-tools { display: flex; gap: 6px; margin: 0; padding: 4px 6px;
+  justify-content: center; flex: 0 0 auto; }
+.song-tools .btn { padding: 7px 10px; font-size: .9rem; text-decoration: none; }
+.no-chords .song-body .chord, .no-chords .song-line.only-chords { display: none; }
+.pager.scrolling { overflow-y: auto !important; touch-action: pan-y; }
+.pager.scrolling .song-body { column-width: auto !important; transform: none !important;
+  height: auto !important; padding-bottom: 60vh; touch-action: pan-y; }
+.pager.scrolling .tap-zone { display: none; }
+#scroll-bar { position: fixed; right: 8px; bottom: 70px; z-index: 15;
+  display: flex; align-items: center; gap: 6px; padding: 6px 8px;
+  background: var(--card); border: 2px solid var(--accent); border-radius: 12px; }
+#scroll-bar span { min-width: 1.6em; text-align: center; font-weight: 700; }
+.chorded .chord { padding-right: .3em; }

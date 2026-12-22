@@ -62,7 +62,8 @@ const allSongs = () => [...SONGS, ...importedSongs]
   .map((s) => (songEdits[s.id] ? { ...s, ...songEdits[s.id] } : s));
 const state = {
   notation: localStorage.getItem('canti_notation') ?? 'it',
-  query: '', category: 'all', tempo: 'all', view: 'home', songId: null, returnTo: null, transpose: 0, fontScale: Number(localStorage.getItem('canti_font') ?? 1) || 1,
+  query: '', category: 'all', tempo: 'all',
+  hideChords: localStorage.getItem('canti_nochords') === '1', view: 'home', songId: null, returnTo: null, transpose: 0, fontScale: Number(localStorage.getItem('canti_font') ?? 1) || 1,
   theme: localStorage.getItem('canti_theme') ?? 'pergamena', page: 0,
 };
 
@@ -587,8 +588,43 @@ function scalettaText() {
       const pc = keyPc(song.key) + (transposeMemory[song.id] ?? 0);
       return `${i + 1}. ${song.title} (${keyName(pc, minor, state.notation)})`;
     });
-  return ['📋 Scaletta', ...rows].join('\n');
+  const items = scaletta.map((id) => [id, transposeMemory[id] ?? 0]);
+  const link = `${location.origin}${location.pathname}#s=${encodeURIComponent(JSON.stringify(items))}`;
+  return ['📋 Scaletta', ...rows, '', 'Aprila nel Libro dei Canti:', link].join('\n');
 }
+// Scaletta ricevuta con un link (tutto dopo il #, non va a nessun server).
+function openSharedScaletta() {
+  if (!location.hash.startsWith('#s=')) return;
+  let items = [];
+  try {
+    items = JSON.parse(decodeURIComponent(location.hash.slice(3))).filter((x) =>
+      Array.isArray(x) && typeof x[0] === 'string' && Number.isInteger(x[1])).slice(0, 60);
+  } catch { alert('Il link della scaletta è incompleto o rovinato.'); }
+  history.replaceState(null, '', location.pathname);
+  if (!items.length) return;
+  const present = new Set(allSongs().map((x) => x.id));
+  const found = items.filter(([id]) => present.has(id));
+  const missing = items.length - found.length;
+  if (!found.length) {
+    alert('I canti di questa scaletta non ci sono ancora su questo dispositivo: collega prima la banca dati comune, poi riapri il link.');
+    return;
+  }
+  if (!confirm(`Aprire la scaletta ricevuta (${found.length} canti)?`
+    + (missing ? ` ${missing} non ci sono su questo dispositivo.` : '')
+    + (scaletta.length ? ' Sostituisce quella attuale.' : ''))) return;
+  snapshot('Apri scaletta ricevuta', SCALETTA_KEYS);
+  scaletta = [...new Set(found.map(([id]) => id))];
+  for (const [id, n] of found) {
+    if (n) transposeMemory[id] = ((n % 12) + 12) % 12 > 6 ? (((n % 12) + 12) % 12) - 12 : ((n % 12) + 12) % 12;
+    else delete transposeMemory[id];
+  }
+  localStorage.setItem('canti_transpose', JSON.stringify(transposeMemory));
+  saveScaletta();
+  state.view = 'home'; state.songId = null; state.query = '';
+  render();
+  offerUndo('Scaletta aperta');
+}
+window.addEventListener('hashchange', openSharedScaletta);
 function wireScalette() {
   view.querySelector('#scaletta-share')?.addEventListener('click', () => shareText(scalettaText()));
   view.querySelector('#scaletta-save')?.addEventListener('click', () => {
@@ -711,7 +747,8 @@ function renderLine(rawLine, semitones, targetKeyPc, minor = false) {
   if (free) {
     const html = free.map((seg) => (seg.chord
       ? `<span class="chord">${esc(seg.text)}</span>` : esc(seg.text))).join('');
-    return `<p class="song-line">${html}</p>`;
+    return `<p class="song-line${free.every((seg) => seg.chord || !/\p{L}/u.test(seg.text))
+      ? ' only-chords' : ''}">${html}</p>`;
   }
   if (!line.includes('[') && line !== rawLine) {
     return `<p class="song-line">${esc(line.trim())}</p>`;
@@ -771,6 +808,12 @@ function renderSong(song) {
   // Solo pagine, come un ePub: barra minima in basso, tutto il resto
   // è la pagina del canto. Comandi secondari nella rotella.
   view.innerHTML = `
+    <div class="song-tools no-print">
+      <button type="button" class="btn" id="scroll-toggle">▶ Scorri</button>
+      <button type="button" class="btn" id="chords-toggle">${state.hideChords ? '🎸 Accordi' : '🙈 Solo testo'}</button>
+      <a class="btn" id="listen" target="_blank" rel="noopener"
+         href="https://www.youtube.com/results?search_query=${esc(encodeURIComponent(`${song.title} canto`))}">🎧 Ascolta</a>
+    </div>
     <div class="pager" id="pager">
       <div class="song-body paged" id="song-body" style="--fs:${state.fontScale}">
         <h2 class="song-title">${esc(song.title)}</h2>
@@ -835,6 +878,62 @@ function renderSong(song) {
   });
   setupPager();
   setupPinch();
+  setupTools();
+}
+
+// Scorrimento automatico: la pagina diventa un foglio verticale che
+// sale da solo; la velocità scelta resta memorizzata.
+let scroller = null;
+function stopScroll() {
+  if (!scroller) return;
+  cancelAnimationFrame(scroller.frame);
+  scroller = null;
+  view.querySelector('#pager')?.classList.remove('scrolling');
+  document.querySelector('#scroll-bar')?.remove();
+  setupPager();
+}
+function startScroll() {
+  const pager = view.querySelector('#pager');
+  if (!pager || scroller) return;
+  let speed = Math.min(10, Math.max(1, Number(localStorage.getItem('canti_speed')) || 3));
+  pager.classList.add('scrolling');
+  pager.scrollTop = 0;
+  const bar = document.createElement('div');
+  bar.id = 'scroll-bar';
+  bar.innerHTML = `<button type="button" class="btn" data-s="-1" aria-label="Più lento">🐢</button>
+    <span></span><button type="button" class="btn" data-s="1" aria-label="Più veloce">🐇</button>
+    <button type="button" class="btn" data-s="0">⏹ Stop</button>`;
+  const label = bar.querySelector('span');
+  label.textContent = speed;
+  bar.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-s]');
+    if (!b) return;
+    if (b.dataset.s === '0') { stopScroll(); return; }
+    speed = Math.min(10, Math.max(1, speed + Number(b.dataset.s)));
+    localStorage.setItem('canti_speed', String(speed));
+    label.textContent = speed;
+  });
+  document.body.append(bar);
+  let last = null; let pos = 0; let expected = 0;
+  scroller = { frame: 0 };
+  const step = (now) => {
+    if (!scroller) return;
+    // Se sposti il foglio col dito, si riparte da dove l'hai lasciato.
+    if (Math.abs(pager.scrollTop - expected) > 3) pos = pager.scrollTop;
+    if (last !== null) pos += (speed * 5 * Math.min(now - last, 100)) / 1000;
+    last = now;
+    pager.scrollTop = pos; expected = pager.scrollTop;
+    scroller.frame = requestAnimationFrame(step);
+  };
+  scroller.frame = requestAnimationFrame(step);
+}
+function setupTools() {
+  view.querySelector('#scroll-toggle')?.addEventListener('click', startScroll);
+  view.querySelector('#chords-toggle')?.addEventListener('click', () => {
+    state.hideChords = !state.hideChords;
+    localStorage.setItem('canti_nochords', state.hideChords ? '1' : '0');
+    state.page = 0; render();
+  });
 }
 
 // Massimizza: carattere più grande possibile restando in una pagina.
@@ -874,7 +973,7 @@ function setupPager() {
   let pages = 1;
   const measure = () => {
     const width = pager.clientWidth;
-    if (!width) return;
+    if (!width || pager.classList.contains('scrolling')) return;
     bodyEl.style.columnWidth = `${width - 36}px`;
     pages = Math.max(1, Math.round(bodyEl.scrollWidth / width));
     state.page = Math.min(state.page, pages - 1);
@@ -996,6 +1095,9 @@ function reopenGroups(names) {
 }
 
 function render() {
+  if (scroller) { cancelAnimationFrame(scroller.frame); scroller = null; }
+  document.querySelector('#scroll-bar')?.remove();
+  document.body.classList.toggle('no-chords', state.hideChords);
   const song = allSongs().find((s) => s.id === state.songId);
   const open = openGroups();
   const active = document.activeElement;
@@ -1009,7 +1111,7 @@ function render() {
 }
 
 document.querySelector('#credits').textContent =
-  'Libro dei Canti v1.16.0 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
+  'Libro dei Canti v1.17.0 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
   + 'Canti tradizionali e di pubblico dominio; armonizzazioni per chitarra.';
 // --- Banca dati Locale/Online ---
 // Il modo Online si salva solo dopo un collegamento riuscito: se il
@@ -1261,6 +1363,7 @@ if (!dbMode) document.querySelector('#db-choice')?.showModal();
 else if (dbMode === 'online' && dbFileId) syncOnline();
 else dbStatusIdle();
 setNotation(state.notation);
+openSharedScaletta();
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })
     .then((r) => r.update()).catch(() => {});
