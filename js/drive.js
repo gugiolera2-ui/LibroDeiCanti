@@ -114,13 +114,24 @@ if (typeof window !== 'undefined') {
 }
 
 // Picker: l'amico sceglie una volta il file condiviso da Antonio.
-export async function pickFile() {
+// Dal link di condivisione di Drive all'identificativo del file.
+export function fileIdFromLink(text) {
+  const t = String(text ?? '').trim();
+  const m = t.match(/\/(?:file\/)?d\/([\w-]{20,})/) ?? t.match(/[?&]id=([\w-]{20,})/)
+    ?? t.match(/^([\w-]{20,})$/);
+  return m ? m[1] : null;
+}
+
+// Con fileId il selettore mostra solo quel file: chi ha il link lo
+// conferma con un tocco (richiesto da Google per dare accesso).
+export async function pickFile(fileId) {
   await load('https://apis.google.com/js/api.js');
   await new Promise((res) => gapi.load('picker', res));
   if (!hasToken()) await signIn();
   return new Promise((resolve) => {
     const view = new google.picker.DocsView()
       .setMimeTypes('application/json').setIncludeFolders(false);
+    if (fileId) view.setFileIds(fileId);
     new google.picker.PickerBuilder()
       .setAppId(APP_ID).setDeveloperKey(API_KEY)
       .setOAuthToken(accessToken).addView(view)

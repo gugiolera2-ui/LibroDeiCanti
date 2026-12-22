@@ -5,7 +5,7 @@ import {
 import { backupCounts, buildBackup, migrateAliases, parseBackup } from './backup.js';
 import { inTempo, itDate, offerUndo, shareText, snapshot, TEMPI, undoLast,
   validScalette } from './extra.js';
-import { newEntry, pickFile, signIn, syncNow } from './drive.js';
+import { fileIdFromLink, newEntry, pickFile, signIn, syncNow } from './drive.js';
 import { addedSongs, deriveEdits, deriveFavorites, mergeEntries,
   seedDescriptors } from './sync.js';
 
@@ -1009,7 +1009,7 @@ function render() {
 }
 
 document.querySelector('#credits').textContent =
-  'Libro dei Canti v1.15.0 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
+  'Libro dei Canti v1.16.0 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
   + 'Canti tradizionali e di pubblico dominio; armonizzazioni per chitarra.';
 // --- Banca dati Locale/Online ---
 // Il modo Online si salva solo dopo un collegamento riuscito: se il
@@ -1130,13 +1130,28 @@ async function syncOnline() {
   }
 }
 let goOnlineInFlight = false;
-async function goOnline() {
+async function goOnline(linkedId) {
   if (goOnlineInFlight) return;
   goOnlineInFlight = true;
   const prevMode = dbMode;
+  const prevDb = { file: dbFileId, entries: dbEntries, outbox: dbOutbox };
   try {
     await signIn();
-    if (dbFileId) {
+    if (typeof linkedId === 'string' && linkedId !== dbFileId) {
+      const picked = await pickFile(linkedId);
+      if (!picked) { dbStatusIdle(); return; }
+      // File diverso: registro e coda del vecchio non vanno nel nuovo.
+      if (dbFileId) { dbEntries = []; dbOutbox = []; }
+      dbFileId = picked.id;
+      try {
+        authorName();
+        await runSync();
+      } catch (e) {
+        dbFileId = prevDb.file; dbEntries = prevDb.entries; dbOutbox = prevDb.outbox;
+        saveDbState();
+        throw e;
+      }
+    } else if (dbFileId) {
       authorName();
       await runSync();
     } else if (confirm('Hai già un file condiviso da scegliere?\n\n'
@@ -1212,7 +1227,30 @@ function disconnectDb() {
   render();
 }
 document.querySelector('#db-local')?.addEventListener('click', goLocal);
-document.querySelector('#db-online')?.addEventListener('click', goOnline);
+document.querySelector('#db-online')?.addEventListener('click', () => goOnline());
+const linkDialog = document.querySelector('#link-dialog');
+function openLinkDialog() {
+  document.querySelector('#link-input').value = '';
+  document.querySelector('#link-error').textContent = '';
+  linkDialog.showModal();
+}
+document.querySelector('#db-link').addEventListener('click', openLinkDialog);
+document.querySelector('#choice-link').addEventListener('click', () => {
+  document.querySelector('#db-choice').close(); goLocal(); openLinkDialog(); });
+document.querySelector('#link-cancel').addEventListener('click', () => linkDialog.close());
+document.querySelector('#link-ok').addEventListener('click', () => {
+  const id = fileIdFromLink(document.querySelector('#link-input').value);
+  if (!id) {
+    document.querySelector('#link-error').textContent =
+      'Non sembra un link a un file di Drive: copialo da Drive con «Copia link».';
+    return;
+  }
+  if (dbFileId && id !== dbFileId && !confirm(
+    'Sostituire il file collegato con quello del link?')) return;
+  linkDialog.close();
+  if (!document.querySelector('#settings').open) document.querySelector('#settings').showModal();
+  goOnline(id);
+});
 document.querySelector('#db-sync')?.addEventListener('click', syncOnline);
 document.querySelector('#db-disconnect')?.addEventListener('click', disconnectDb);
 document.querySelector('#choice-local')?.addEventListener('click', () => {

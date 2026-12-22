@@ -34,6 +34,7 @@
   <div class="controls">
     <button type="button" class="btn" id="db-local">📱 Locale</button>
     <button type="button" class="btn" id="db-online">☁️ Online (Drive)</button>
+    <button type="button" class="btn" id="db-link">🔗 Ho un link</button>
     <button type="button" class="btn" id="db-sync">🔄 Sincronizza ora</button>
     <button type="button" class="btn" id="db-disconnect">🔌 Scollega file</button>
   </div>
@@ -103,12 +104,24 @@
     <button type="button" class="btn" id="edit-close">Chiudi</button>
   </div>
 </dialog>
+<dialog id="link-dialog">
+  <h3>🔗 Collega con un link</h3>
+  <p class="muted">Incolla il link del file «banca dati» copiato da Drive.
+    Poi accedi con il tuo account Google e conferma il file.</p>
+  <label>Link <input id="link-input" type="url" placeholder="https://drive.google.com/file/d/…"></label>
+  <p id="link-error" class="muted" role="alert"></p>
+  <div class="controls">
+    <button type="button" class="btn" id="link-ok">Collega</button>
+    <button type="button" class="btn" id="link-cancel">Chiudi</button>
+  </div>
+</dialog>
 <dialog id="db-choice">
   <h3>🎵 Libro dei Canti</h3>
   <p>A quale banca dati vuoi collegarti?</p>
   <div class="controls">
     <button type="button" class="btn" id="choice-local">📱 Locale<br><small>solo su questo telefono</small></button>
     <button type="button" class="btn" id="choice-online">☁️ Online<br><small>Drive condiviso con gli amici</small></button>
+    <button type="button" class="btn" id="choice-link">🔗 Ho un link<br><small>incollo il link del file</small></button>
   </div>
 </dialog>
 </body>
