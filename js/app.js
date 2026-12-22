@@ -264,10 +264,15 @@ document.querySelector('#edit-save').addEventListener('click', () => {
     document.querySelector('#edit-errors').textContent = '⚠️ ' + errors.join(' ');
     return;
   }
-  songEdits[state.songId] = { title, category, key, body };
-  localStorage.setItem('canti_edits', JSON.stringify(songEdits));
-  queueShared('edit', { songId: state.songId,
-    patch: { title, category, key, body }, base: dbEntries.length });
+  const current = allSongs().find((x) => x.id === state.songId);
+  const lines = (v) => String(v ?? '').replace(/\r\n?/g, '\n');
+  const patch = Object.fromEntries(Object.entries({ title, category, key, body })
+    .filter(([field, value]) => lines(value) !== lines(current?.[field])));
+  if (Object.keys(patch).length) {
+    songEdits[state.songId] = { ...songEdits[state.songId], ...patch };
+    localStorage.setItem('canti_edits', JSON.stringify(songEdits));
+    queueShared('edit', { songId: state.songId, patch, base: dbEntries.length });
+  }
   editDialog.close();
   render();
 });
@@ -440,6 +445,8 @@ const GENERIC = new Set(['Canti vari','Canti per la liturgia']);
 function cats(song) {
   return String(song.category ?? '').split(',')
     .map((c) => c.trim() === 'Avvento' ? 'Avvento e Natale' : c.trim())
+    .map((c) => LITURGICAL_ORDER.find(
+      (k) => k.toLowerCase() === c.toLowerCase()) ?? c)
     .filter(Boolean);
 }
 function songRow(song) {
@@ -455,6 +462,29 @@ function wireRows() {
   // Un solo sistema di eventi: la delega globale su document.
   // I listener per-riga scattavano prima e aprivano il canto anche
   // toccando 📋/↑/↓/✕/☆.
+}
+// Disegna la pagina senza togliere dal DOM la casella di ricerca se ci si
+// sta scrivendo: sostituirla chiuderebbe la tastiera del telefono.
+function mount(html) {
+  const input = view.querySelector('#search');
+  const box = input?.parentElement;
+  if (!input || document.activeElement !== input || box.parentElement !== view) {
+    view.innerHTML = html;
+    return;
+  }
+  const next = document.createElement('template');
+  next.innerHTML = html;
+  const nextBox = next.content.querySelector('.filters');
+  if (!nextBox) { view.innerHTML = html; return; }
+  const nodes = [...next.content.childNodes];
+  const at = nodes.indexOf(nextBox);
+  while (box.previousSibling) box.previousSibling.remove();
+  while (box.nextSibling) box.nextSibling.remove();
+  while (input.nextSibling) input.nextSibling.remove();
+  nextBox.querySelector('#search').remove();
+  box.append(...nextBox.childNodes);
+  box.before(...nodes.slice(0, at));
+  box.after(...nodes.slice(at + 1));
 }
 function renderHome() {
   document.body.classList.remove('song-open');
@@ -476,7 +506,7 @@ function renderHome() {
     const ib = LITURGICAL_ORDER.indexOf(b[0]);
     return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib) || a[0].localeCompare(b[0]);
   });
-  view.innerHTML = `
+  mount(`
     <div class="filters">
       <input id="search" type="search" placeholder="Cerca un canto…" value="${esc(state.query)}">
     </div>
@@ -501,11 +531,11 @@ function renderHome() {
     ${sections.map(([c, n]) => `<button type="button" class="song-row" data-section="${esc(c)}">
       <span><b>${esc(c)}</b></span><span class="tag">${n}</span></button>`).join('')}
     <button type="button" class="song-row" data-section="all">
-      <span><b>Tutti i canti</b></span><span class="tag">${songs.length}</span></button></section>`;
-  view.querySelector('#search').addEventListener('input', (e) => {
+      <span><b>Tutti i canti</b></span><span class="tag">${songs.length}</span></button></section>`);
+  view.querySelector('#search').oninput = (e) => {
     state.query = e.target.value;
     if (state.query) { state.view = 'list'; state.category = 'all'; renderList(); }
-  });
+  };
   view.querySelectorAll('[data-section]').forEach((b) =>
     b.addEventListener('click', () => {
       state.category = b.dataset.section; state.view = 'list'; renderList();
@@ -532,7 +562,7 @@ function renderList() {
     .map((song) => [score(song), song]).filter(([n]) => n > 0)
     .sort((a, b) => b[0] - a[0] || a[1].title.localeCompare(b[1].title))
     .map(([, song]) => song);
-  view.innerHTML = `
+  mount(`
     <button type="button" class="btn" id="go-home">🏠 Home</button><p class="muted">${allSongs().length} canti con accordi per chitarra.
       Ogni canto si traspone in qualsiasi tonalità e gli accordi si
       ricodificano su tutto il testo.</p>
@@ -553,17 +583,14 @@ function renderList() {
           <span class="muted">${esc(song.category)} · ${esc(song.author)}</span></span>
         <span class="fav" data-fav="${esc(song.id)}" title="Preferito">${favorites.has(song.id) ? '⭐' : '☆'}</span><span class="tag">${esc(keyName(keyPc(song.key), isMinorKey(song.key), state.notation))}</span>
       </button>`).join('')
-      || '<p class="muted">Nessun canto trovato.</p>'}`;
+      || '<p class="muted">Nessun canto trovato.</p>'}`);
     view.querySelector('#go-home')?.addEventListener('click', () => {
     state.view = 'home'; state.query = ''; renderHome();
   });
-view.querySelector('#search').addEventListener('input', (e) => {
+  view.querySelector('#search').oninput = (e) => {
     state.query = e.target.value;
-    const pos = e.target.selectionStart;
     renderList();
-    const input = view.querySelector('#search');
-    input.focus(); input.setSelectionRange(pos, pos);
-  });
+  };
   view.querySelector('#category').addEventListener('change', (e) => {
     state.category = e.target.value; renderList();
   });
@@ -799,11 +826,22 @@ function setupPinch() {
 
 function render() {
   const song = allSongs().find((s) => s.id === state.songId);
+  const groupName = (d) => d.querySelector('summary').firstChild.textContent.trim();
+  const open = new Set([...view.querySelectorAll('details[open]')].map(groupName));
+  const active = document.activeElement;
+  const caret = active?.id === 'search' ? active.selectionStart : null;
   if (song) renderSong(song); else if (state.view === 'home') renderHome(); else renderList();
+  view.querySelectorAll('details').forEach((d) => {
+    if (open.has(groupName(d))) d.open = true;
+  });
+  const search = view.querySelector('#search');
+  if (caret !== null && search) {
+    search.focus(); search.setSelectionRange(caret, caret);
+  }
 }
 
 document.querySelector('#credits').textContent =
-  'Libro dei Canti v1.14.2 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
+  'Libro dei Canti v1.14.5 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
   + 'Canti tradizionali e di pubblico dominio; armonizzazioni per chitarra.';
 // --- Banca dati Locale/Online ---
 // Il modo Online si salva solo dopo un collegamento riuscito: se il
