@@ -227,7 +227,7 @@ document.addEventListener('click', (e) => {
   const songBtn = e.target.closest('[data-song]');
   if (songBtn && state.songId !== songBtn.dataset.song && !e.target.closest('[data-fav]') && !e.target.closest('[data-scaletta-remove]') && !e.target.closest('[data-scaletta-add]') && !e.target.closest('[data-scaletta-move]')) {
     state.returnTo = { view: state.view, category: state.category,
-      query: state.query, scroll: window.scrollY };
+      query: state.query, scroll: window.scrollY, open: openGroups() };
     state.songId = songBtn.dataset.song; state.transpose = transposeMemory[state.songId] ?? 0;
     recent = [state.songId, ...recent.filter((x) => x !== state.songId)].slice(0, 8);
     localStorage.setItem('canti_recent', JSON.stringify(recent));
@@ -696,7 +696,10 @@ function renderSong(song) {
       state.query = back.query;
     }
     render();
-    if (back) requestAnimationFrame(() => window.scrollTo(0, back.scroll));
+    if (back) {
+      reopenGroups(back.open ?? []);
+      requestAnimationFrame(() => window.scrollTo(0, back.scroll));
+    }
   });
   on('#down', () => { state.transpose = ((state.transpose - 1 + 6) % 12 + 12) % 12 - 6;
     transposeMemory[song.id] = state.transpose;
@@ -824,16 +827,25 @@ function setupPinch() {
   el.addEventListener('touchend', () => { dist = null; });
 }
 
+function groupName(d) {
+  return d.querySelector('summary').firstChild.textContent.trim();
+}
+function openGroups() {
+  return [...view.querySelectorAll('details[open]')].map(groupName);
+}
+function reopenGroups(names) {
+  view.querySelectorAll('details').forEach((d) => {
+    if (names.includes(groupName(d))) d.open = true;
+  });
+}
+
 function render() {
   const song = allSongs().find((s) => s.id === state.songId);
-  const groupName = (d) => d.querySelector('summary').firstChild.textContent.trim();
-  const open = new Set([...view.querySelectorAll('details[open]')].map(groupName));
+  const open = openGroups();
   const active = document.activeElement;
   const caret = active?.id === 'search' ? active.selectionStart : null;
   if (song) renderSong(song); else if (state.view === 'home') renderHome(); else renderList();
-  view.querySelectorAll('details').forEach((d) => {
-    if (open.has(groupName(d))) d.open = true;
-  });
+  reopenGroups(open);
   const search = view.querySelector('#search');
   if (caret !== null && search) {
     search.focus(); search.setSelectionRange(caret, caret);
@@ -841,7 +853,7 @@ function render() {
 }
 
 document.querySelector('#credits').textContent =
-  'Libro dei Canti v1.14.5 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
+  'Libro dei Canti v1.14.6 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
   + 'Canti tradizionali e di pubblico dominio; armonizzazioni per chitarra.';
 // --- Banca dati Locale/Online ---
 // Il modo Online si salva solo dopo un collegamento riuscito: se il
