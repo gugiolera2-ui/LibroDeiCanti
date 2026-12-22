@@ -3,7 +3,7 @@ import { SONGS } from './songs.js';
 import {
   capoSuggestion, isMinorKey, keyName, keyPc, transposeChord, parseChord, transposeFreeChordLine, unwrapBracketAnnotations } from './chords.js';
 import { backupCounts, buildBackup, migrateAliases, parseBackup } from './backup.js';
-import { inTempo, itDate, offerUndo, shareText, snapshot, TEMPI, undoLast,
+import { hash, inTempo, itDate, offerUndo, shareText, snapshot, TEMPI, undoLast,
   validScalette } from './extra.js';
 import { fileIdFromLink, newEntry, pickFile, signIn, syncNow } from './drive.js';
 import { addedSongs, deriveEdits, deriveFavorites, mergeEntries,
@@ -546,6 +546,7 @@ function renderHome() {
           </button>`).join('')}
       <div class="controls">
       <button type="button" class="btn" id="scaletta-share">📤 Condividi</button>
+      <button type="button" class="btn" id="scaletta-link">🔗 Con link</button>
       <button type="button" class="btn" id="scaletta-save">💾 Salva</button>
       <button type="button" class="btn" id="scaletta-clear">Svuota scaletta</button></div>`
       : '<p class="muted">Vuota: apri un canto e tocca 📋, o tocca 📋 in un elenco.</p>'}
@@ -592,7 +593,7 @@ function massParts(songs) {
     return part ?? 'Canto';
   });
 }
-function scalettaText() {
+function scalettaText(withLink) {
   const songs = allSongs();
   const list = scaletta.map((id) => songs.find((x) => x.id === id)).filter(Boolean);
   const parts = massParts(list);
@@ -602,17 +603,37 @@ function scalettaText() {
       const pc = keyPc(song.key) + (transposeMemory[song.id] ?? 0);
       return `${parts[i]}:\n${song.title} (${keyName(pc, minor, state.notation)})`;
     });
-  const items = scaletta.map((id) => [id, transposeMemory[id] ?? 0]);
-  const link = `${location.origin}${location.pathname}#s=${encodeURIComponent(JSON.stringify(items))}`;
-  return ['📋 Scaletta', '', rows.join('\n\n'), '', 'Aprila nel Libro dei Canti:', link].join('\n');
+  const text = ['📋 Scaletta', '', rows.join('\n\n')];
+  if (withLink) {
+    // Link corto: per ogni canto un'impronta di 8 caratteri e, se serve,
+    // la trasposizione (+2, -3).
+    const code = list.map((song) => {
+      const n = transposeMemory[song.id] ?? 0;
+      return hash(song.id) + (n ? (n > 0 ? `+${n}` : String(n)) : '');
+    }).join('.');
+    text.push('', 'Apri la scaletta:', `${location.origin}${location.pathname}#s=${code}`);
+  }
+  return text.join('\n');
+}
+// Legge il link corto (e anche quello lungo delle versioni precedenti).
+function readSharedItems(code) {
+  if (!/^[0-9a-f]{8}/.test(code)) {
+    return JSON.parse(decodeURIComponent(code)).filter((x) =>
+      Array.isArray(x) && typeof x[0] === 'string' && Number.isInteger(x[1]));
+  }
+  const byHash = new Map(allSongs().map((s) => [hash(s.id), s.id]));
+  return code.split('.').map((part) => {
+    const m = /^([0-9a-f]{8})([+-]\d{1,2})?$/.exec(part);
+    if (!m) throw new Error('link rovinato');
+    return [byHash.get(m[1]) ?? `?${m[1]}`, Number(m[2] ?? 0)];
+  });
 }
 // Scaletta ricevuta con un link (tutto dopo il #, non va a nessun server).
 function openSharedScaletta() {
   if (!location.hash.startsWith('#s=')) return;
   let items = [];
   try {
-    items = JSON.parse(decodeURIComponent(location.hash.slice(3))).filter((x) =>
-      Array.isArray(x) && typeof x[0] === 'string' && Number.isInteger(x[1])).slice(0, 60);
+    items = readSharedItems(location.hash.slice(3)).slice(0, 60);
   } catch { alert('Il link della scaletta è incompleto o rovinato.'); }
   history.replaceState(null, '', location.pathname);
   if (!items.length) return;
@@ -640,7 +661,8 @@ function openSharedScaletta() {
 }
 window.addEventListener('hashchange', openSharedScaletta);
 function wireScalette() {
-  view.querySelector('#scaletta-share')?.addEventListener('click', () => shareText(scalettaText()));
+  view.querySelector('#scaletta-share')?.addEventListener('click', () => shareText(scalettaText(false)));
+  view.querySelector('#scaletta-link')?.addEventListener('click', () => shareText(scalettaText(true)));
   view.querySelector('#scaletta-save')?.addEventListener('click', () => {
     const d = new Date();
     d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
@@ -1133,7 +1155,7 @@ function render() {
 }
 
 document.querySelector('#credits').textContent =
-  'Libro dei Canti v1.17.2 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
+  'Libro dei Canti v1.18.0 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
   + 'Canti tradizionali e di pubblico dominio; armonizzazioni per chitarra.';
 // --- Banca dati Locale/Online ---
 // Il modo Online si salva solo dopo un collegamento riuscito: se il
