@@ -537,9 +537,9 @@ function renderHome() {
     <section class="area area-scaletta"><h3>📋 Scaletta della celebrazione</h3>
     ${scaletta.length ? `
       ${scaletta.map((id) => songs.find((x) => x.id === id)).filter(Boolean)
-        .map((song, i) => `<button type="button" class="song-row" data-song="${esc(song.id)}">
-          <span><b>${i + 1}. ${esc(song.title)}</b><br>
-          <span class="muted">${esc(cats(song).join(', '))}</span></span>
+        .map((song, i, list) => `<button type="button" class="song-row" data-song="${esc(song.id)}">
+          <span><span class="muted">${esc(massParts(list)[i])}</span><br>
+          <b>${esc(song.title)}</b></span>
           <span class="fav" data-scaletta-move="${esc(song.id)}" data-dir="-1" title="Sposta su">↑</span>
           <span class="fav" data-scaletta-move="${esc(song.id)}" data-dir="1" title="Sposta giù">↓</span>
           <span class="fav" data-scaletta-remove="${esc(song.id)}" title="Togli dalla scaletta">✕</span>
@@ -580,17 +580,31 @@ function renderHome() {
   wireScalette();
   wireRows(renderHome);
 }
+// Parte della Messa di ogni canto in scaletta. Se un canto ne ha più
+// d'una, si sceglie la prima che non torna indietro rispetto al canto
+// precedente (es. «Comunione, Finale» dopo la Comunione resta coerente).
+function massParts(songs) {
+  let last = -1;
+  return songs.map((song) => {
+    const list = cats(song);
+    const part = list.find((c) => LITURGICAL_ORDER.indexOf(c) >= last) ?? list[0];
+    last = Math.max(last, LITURGICAL_ORDER.indexOf(part));
+    return part ?? 'Canto';
+  });
+}
 function scalettaText() {
   const songs = allSongs();
-  const rows = scaletta.map((id) => songs.find((x) => x.id === id)).filter(Boolean)
+  const list = scaletta.map((id) => songs.find((x) => x.id === id)).filter(Boolean);
+  const parts = massParts(list);
+  const rows = list
     .map((song, i) => {
       const minor = isMinorKey(song.key);
       const pc = keyPc(song.key) + (transposeMemory[song.id] ?? 0);
-      return `${i + 1}. ${song.title} (${keyName(pc, minor, state.notation)})`;
+      return `${parts[i]}:\n${song.title} (${keyName(pc, minor, state.notation)})`;
     });
   const items = scaletta.map((id) => [id, transposeMemory[id] ?? 0]);
   const link = `${location.origin}${location.pathname}#s=${encodeURIComponent(JSON.stringify(items))}`;
-  return ['📋 Scaletta', ...rows, '', 'Aprila nel Libro dei Canti:', link].join('\n');
+  return ['📋 Scaletta', '', rows.join('\n\n'), '', 'Aprila nel Libro dei Canti:', link].join('\n');
 }
 // Scaletta ricevuta con un link (tutto dopo il #, non va a nessun server).
 function openSharedScaletta() {
@@ -1119,7 +1133,7 @@ function render() {
 }
 
 document.querySelector('#credits').textContent =
-  'Libro dei Canti v1.17.1 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
+  'Libro dei Canti v1.17.2 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
   + 'Canti tradizionali e di pubblico dominio; armonizzazioni per chitarra.';
 // --- Banca dati Locale/Online ---
 // Il modo Online si salva solo dopo un collegamento riuscito: se il
