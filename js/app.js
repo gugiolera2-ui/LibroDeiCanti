@@ -3,6 +3,8 @@ import { SONGS } from './songs.js';
 import {
   capoSuggestion, isMinorKey, keyName, keyPc, transposeChord, parseChord, transposeFreeChordLine, unwrapBracketAnnotations } from './chords.js';
 import { backupCounts, buildBackup, migrateAliases, parseBackup } from './backup.js';
+import { inTempo, itDate, offerUndo, shareText, snapshot, TEMPI, undoLast,
+  validScalette } from './extra.js';
 import { newEntry, pickFile, signIn, syncNow } from './drive.js';
 import { addedSongs, deriveEdits, deriveFavorites, mergeEntries,
   seedDescriptors } from './sync.js';
@@ -27,6 +29,15 @@ catch { transposeMemory = {}; }
 let recent = [];
 try { recent = JSON.parse(localStorage.getItem('canti_recent') ?? '[]'); }
 catch { recent = []; }
+let scalette = [];
+try { scalette = validScalette(JSON.parse(localStorage.getItem('canti_scalette') ?? '[]')); }
+catch { scalette = []; }
+function saveScalette() {
+  localStorage.setItem('canti_scalette', JSON.stringify(scalette));
+}
+const SCALETTA_KEYS = ['canti_scaletta', 'canti_scalette', 'canti_transpose'];
+const RESTORE_KEYS = ['canti_imported', 'canti_edits', 'canti_favorites', 'canti_recent',
+  'canti_font', 'canti_custom_colors', 'canti_theme', 'canti_notation', ...SCALETTA_KEYS];
 function saveScaletta() {
   localStorage.setItem('canti_scaletta', JSON.stringify(scaletta));
 }
@@ -51,7 +62,7 @@ const allSongs = () => [...SONGS, ...importedSongs]
   .map((s) => (songEdits[s.id] ? { ...s, ...songEdits[s.id] } : s));
 const state = {
   notation: localStorage.getItem('canti_notation') ?? 'it',
-  query: '', category: 'all', view: 'home', songId: null, returnTo: null, transpose: 0, fontScale: Number(localStorage.getItem('canti_font') ?? 1) || 1,
+  query: '', category: 'all', tempo: 'all', view: 'home', songId: null, returnTo: null, transpose: 0, fontScale: Number(localStorage.getItem('canti_font') ?? 1) || 1,
   theme: localStorage.getItem('canti_theme') ?? 'pergamena', page: 0,
 };
 
@@ -209,7 +220,8 @@ document.addEventListener('click', (e) => {
   }
   if (e.target.id === 'scaletta-clear') {
     if (confirm('Svuotare la scaletta della celebrazione?')) {
-      scaletta = []; saveScaletta(); renderHome();
+      snapshot('Svuota scaletta', SCALETTA_KEYS);
+      scaletta = []; saveScaletta(); renderHome(); offerUndo('Scaletta svuotata');
     }
     return;
   }
@@ -300,7 +312,7 @@ document.querySelector('#edit-close').addEventListener('click', () => editDialog
 function currentBackup() {
   return buildBackup({
     imported: importedSongs, edits: songEdits, favorites: [...favorites],
-    scaletta, recent, transpose: transposeMemory,
+    scaletta, scalette, recent, transpose: transposeMemory,
     prefs: { notation: state.notation, theme: state.theme,
       fontScale: state.fontScale, customColors },
   });
@@ -311,6 +323,8 @@ function restoreBackup(backup) {
   if (!confirm(`Ripristinare il backup${when}? Sostituisce i dati attuali ` +
       `su questo telefono: ${c.imported} canti importati, ${c.favorites} ` +
       `stelline, ${c.edits} modifiche, scaletta di ${c.scaletta} canti.`)) return false;
+  snapshot('Ripristina backup', RESTORE_KEYS);
+  if (backup.scalette) { scalette = backup.scalette; saveScalette(); }
   importedSongs = backup.imported;
   songEdits = backup.edits;
   favorites = new Set(backup.favorites);
@@ -336,6 +350,8 @@ function restoreBackup(backup) {
   state.view = 'home'; state.songId = null; state.query = '';
   render();
   alert('Backup ripristinato: stelline, modifiche, scaletta e canti importati sono di nuovo al loro posto.');
+  document.querySelector('#settings').close();
+  offerUndo('Backup ripristinato');
   return true;
 }
 document.querySelector('#export-backup')?.addEventListener('click', () => {
@@ -417,9 +433,12 @@ document.querySelector('#import-pack')?.addEventListener('change', async (e) => 
 document.querySelector('#remove-imported')?.addEventListener('click', () => {
   if (!importedSongs.length) { alert('Nessun canto importato.'); return; }
   if (confirm(`Rimuovere i ${importedSongs.length} canti importati da questo telefono?`)) {
+    snapshot('Rimuovi importati', ['canti_imported']);
     importedSongs = [];
     localStorage.removeItem('canti_imported');
     render();
+    document.querySelector('#settings').close();
+    offerUndo('Canti importati rimossi');
   }
 });
 const setFontGlobal = (delta) => {
@@ -524,11 +543,21 @@ function renderHome() {
           <span class="fav" data-scaletta-move="${esc(song.id)}" data-dir="1" title="Sposta giù">↓</span>
           <span class="fav" data-scaletta-remove="${esc(song.id)}" title="Togli dalla scaletta">✕</span>
           </button>`).join('')}
-      <button type="button" class="btn" id="scaletta-clear">Svuota scaletta</button>`
-      : '<p class="muted">Vuota: apri un canto e tocca 📋, o tocca 📋 in un elenco.</p>'}</section>
+      <div class="controls">
+      <button type="button" class="btn" id="scaletta-share">📤 Condividi</button>
+      <button type="button" class="btn" id="scaletta-save">💾 Salva</button>
+      <button type="button" class="btn" id="scaletta-clear">Svuota scaletta</button></div>`
+      : '<p class="muted">Vuota: apri un canto e tocca 📋, o tocca 📋 in un elenco.</p>'}
+    ${scalette.length ? `<details class="fav-group"><summary>🗂️ Scalette salvate <span class="tag">${scalette.length}</span></summary>
+      ${scalette.map((s, i) => `<div class="saved-row"><span><b>${esc(itDate(s.date))}${s.name ? ` · ${esc(s.name)}` : ''}</b><br>
+        <span class="muted">${s.ids.length} canti</span></span>
+        <button type="button" class="btn" data-load="${i}">Apri</button>
+        <button type="button" class="btn" data-delete="${i}" aria-label="Elimina">🗑️</button></div>`).join('')}</details>` : ''}</section>
     ${favs.length ? `<section class="area area-fav"><h3>⭐ Preferiti per parte della Messa</h3>
       ${groups.map(([cat, list]) => `<details class="fav-group"><summary>${esc(cat)} <span class="tag">${list.length}</span></summary>${list.map(songRow).join('')}</details>`).join('')}</section>`
       : '<p class="muted">Metti una stellina ☆ ai canti che usi: qui li ritrovi raggruppati per parte della Messa.</p>'}
+    <section class="area area-tempo"><h3>🕯️ Tempo liturgico</h3><div class="controls">
+    ${TEMPI.map((t) => `<button type="button" class="btn" data-tempo="${t}">${t}</button>`).join('')}</div></section>
     <section class="area area-sections"><h3>📚 Sezioni</h3>
     ${sections.map(([c, n]) => `<button type="button" class="song-row" data-section="${esc(c)}">
       <span><b>${esc(c)}</b></span><span class="tag">${n}</span></button>`).join('')}
@@ -542,8 +571,74 @@ function renderHome() {
     b.addEventListener('click', () => {
       enterList(); state.category = b.dataset.section; renderList(); window.scrollTo(0, 0);
     }));
+  view.querySelectorAll('[data-tempo]').forEach((b) =>
+    b.addEventListener('click', () => {
+      enterList(); state.category = 'all'; state.tempo = b.dataset.tempo;
+      renderList(); window.scrollTo(0, 0);
+    }));
+  wireScalette();
   wireRows(renderHome);
 }
+function scalettaText() {
+  const songs = allSongs();
+  const rows = scaletta.map((id) => songs.find((x) => x.id === id)).filter(Boolean)
+    .map((song, i) => {
+      const minor = isMinorKey(song.key);
+      const pc = keyPc(song.key) + (transposeMemory[song.id] ?? 0);
+      return `${i + 1}. ${song.title} (${keyName(pc, minor, state.notation)})`;
+    });
+  return ['📋 Scaletta', ...rows].join('\n');
+}
+function wireScalette() {
+  view.querySelector('#scaletta-share')?.addEventListener('click', () => shareText(scalettaText()));
+  view.querySelector('#scaletta-save')?.addEventListener('click', () => {
+    const d = new Date();
+    d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+    document.querySelector('#save-date').value = d.toISOString().slice(0, 10);
+    document.querySelector('#save-name').value = '';
+    document.querySelector('#save-dialog').showModal();
+  });
+  view.querySelectorAll('[data-load]').forEach((b) => b.addEventListener('click', () => {
+    const saved = scalette[Number(b.dataset.load)];
+    if (scaletta.length && !confirm('Sostituire la scaletta attuale con quella salvata?')) return;
+    snapshot('Apri scaletta salvata', SCALETTA_KEYS);
+    scaletta = [...saved.ids];
+    for (const id of saved.ids) {
+      if (saved.transpose?.[id]) transposeMemory[id] = saved.transpose[id];
+      else delete transposeMemory[id];
+    }
+    localStorage.setItem('canti_transpose', JSON.stringify(transposeMemory));
+    saveScaletta(); render(); offerUndo('Scaletta aperta');
+  }));
+  view.querySelectorAll('[data-delete]').forEach((b) => b.addEventListener('click', () => {
+    if (!confirm('Eliminare questa scaletta salvata?')) return;
+    snapshot('Elimina scaletta salvata', SCALETTA_KEYS);
+    scalette.splice(Number(b.dataset.delete), 1);
+    saveScalette(); render(); offerUndo('Scaletta eliminata');
+  }));
+}
+document.querySelector('#save-ok').addEventListener('click', () => {
+  const date = document.querySelector('#save-date').value;
+  const name = document.querySelector('#save-name').value.trim();
+  if (!date) { alert('Scegli una data.'); return; }
+  const same = scalette.findIndex((s) => s.date === date && s.name === name);
+  if (same !== -1) {
+    if (!confirm('C’è già una scaletta con questa data e questo nome. Sostituirla?')) return;
+    snapshot('Sostituisci scaletta salvata', SCALETTA_KEYS);
+    scalette.splice(same, 1);
+  }
+  const transpose = Object.fromEntries(scaletta.filter((id) => transposeMemory[id])
+    .map((id) => [id, transposeMemory[id]]));
+  scalette = [...scalette, { date, name, ids: [...scaletta], transpose }]
+    .sort((a, b) => b.date.localeCompare(a.date));
+  saveScalette();
+  document.querySelector('#save-dialog').close();
+  render();
+});
+document.querySelector('#save-cancel').addEventListener('click',
+  () => document.querySelector('#save-dialog').close());
+document.querySelector('#undo-last').addEventListener('click', undoLast);
+
 function renderList() {
   document.body.classList.remove('song-open');
   keepAwake();
@@ -552,9 +647,9 @@ function renderList() {
     .replace(/[\u0300-\u036f]/g, '').replace(/['’]/g, ' ');
   const fold = (t) => norm(t).replace(/j/g, 'i');
   const query = fold(state.query).trim();
-  const inCat = (song) => state.category === 'all'
-    || (state.category === '⭐ Preferiti'
-      ? favorites.has(song.id) : cats(song).includes(state.category));
+  const inCat = (song) => (state.tempo === 'all' || inTempo(song, state.tempo))
+    && (state.category === 'all' || (state.category === '⭐ Preferiti'
+      ? favorites.has(song.id) : cats(song).includes(state.category)));
   const score = (song) => {
     if (!query) return 1;
     const title = fold(song.title);
@@ -578,6 +673,10 @@ function renderList() {
         <option ${state.category === '⭐ Preferiti' ? 'selected' : ''}>⭐ Preferiti</option>
         ${categories.map((c) => `<option ${state.category === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}
       </select>
+      <select id="tempo" aria-label="Tempo liturgico">
+        <option value="all">Tutti i tempi</option>
+        ${TEMPI.map((t) => `<option ${state.tempo === t ? 'selected' : ''}>${t}</option>`).join('')}
+      </select>
     </div>
     ${results.map((song, i) => `${!query && (i === 0
         || norm(results[i - 1].title)[0] !== norm(song.title)[0])
@@ -597,6 +696,9 @@ function renderList() {
   };
   view.querySelector('#category').addEventListener('change', (e) => {
     state.category = e.target.value; renderList();
+  });
+  view.querySelector('#tempo').addEventListener('change', (e) => {
+    state.tempo = e.target.value; renderList();
   });
 }
 
@@ -836,11 +938,12 @@ let homeReturn = null;
 function enterList() {
   if (state.view === 'list') return;
   homeReturn = { scroll: window.scrollY, open: openGroups() };
+  state.tempo = 'all';
   state.view = 'list';
   history.pushState({ screen: 'list' }, '');
 }
 function showHome() {
-  state.view = 'home'; state.query = ''; state.songId = null;
+  state.view = 'home'; state.query = ''; state.songId = null; state.tempo = 'all';
   render();
   reopenGroups(homeReturn?.open ?? []);
   const scroll = homeReturn?.scroll ?? 0;
@@ -906,7 +1009,7 @@ function render() {
 }
 
 document.querySelector('#credits').textContent =
-  'Libro dei Canti v1.14.7 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
+  'Libro dei Canti v1.15.0 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
   + 'Canti tradizionali e di pubblico dominio; armonizzazioni per chitarra.';
 // --- Banca dati Locale/Online ---
 // Il modo Online si salva solo dopo un collegamento riuscito: se il

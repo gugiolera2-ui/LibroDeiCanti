@@ -1,6 +1,8 @@
 // Backup personale del Libro dei Canti: tutto ciò che vive solo sul
 // telefono (importati, modifiche, stelline, scaletta, preferenze) in
 // un unico file JSON, esportabile e ripristinabile.
+import { validScalette } from './extra.js';
+
 export const BACKUP_TYPE = 'libro-dei-canti-backup';
 
 const isPlainObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -34,6 +36,7 @@ export function buildBackup(data, exportedAt = new Date().toISOString()) {
     scaletta: stringArray(data.scaletta),
     recent: stringArray(data.recent).slice(0, 8),
     transpose: transposeMap(data.transpose),
+    ...(Array.isArray(data.scalette) ? { scalette: validScalette(data.scalette) } : {}),
     prefs: {
       notation: data.prefs?.notation === 'int' ? 'int' : 'it',
       theme: THEMES.has(data.prefs?.theme) ? data.prefs.theme : 'pergamena',
@@ -63,6 +66,7 @@ export function parseBackup(raw) {
     scaletta: raw.scaletta,
     recent: raw.recent,
     transpose: raw.transpose,
+    scalette: raw.scalette,
     prefs: raw.prefs,
   }, typeof raw.exportedAt === 'string' ? raw.exportedAt : undefined);
 }

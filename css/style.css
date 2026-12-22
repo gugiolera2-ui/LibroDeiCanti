@@ -216,3 +216,14 @@ dialog#settings { max-height: 92dvh; overflow-y: auto; }
 .page-bar #down, .page-bar #up { min-width: 42px; font-size: 1.4rem !important; }
 .page-bar { height: auto; }
 #back { margin-right: 4px; }
+
+.saved-row { display: flex; align-items: center; gap: 8px; padding: 8px 4px; }
+.saved-row > span { flex: 1; }
+#save-dialog label { display: block; margin: 8px 0; }
+#save-dialog .controls { position: static; background: transparent; }
+.filters select#tempo { width: 100%; }
+#undo-bar { position: fixed; left: 12px; right: 12px; bottom: 12px; z-index: 20;
+  display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  padding: 10px 14px; background: var(--card); color: var(--text);
+  border: 2px solid var(--accent); border-radius: 12px; }
+.area .controls { position: static; background: transparent; margin: 8px 0 0; padding: 0; }

@@ -56,6 +56,9 @@
       <input type="file" id="restore-backup" accept="application/json" hidden>
     </label>
   </div>
+  <div class="controls">
+    <button type="button" class="btn" id="undo-last">↩️ Annulla ultima cancellazione</button>
+  </div>
   <h3>Canto</h3>
   <div class="controls">
     <button type="button" class="btn" id="font-down">A−</button>
@@ -71,6 +74,15 @@
   <p id="credits"></p>
 </footer>
 <script type="module" src="js/app.js"></script>
+<dialog id="save-dialog">
+  <h3>💾 Salva scaletta</h3>
+  <label>Data <input id="save-date" type="date"></label>
+  <label>Nome (facoltativo) <input id="save-name" type="text" placeholder="Messa di Natale"></label>
+  <div class="controls">
+    <button type="button" class="btn" id="save-ok">Salva</button>
+    <button type="button" class="btn" id="save-cancel">Chiudi</button>
+  </div>
+</dialog>
 <dialog id="edit-dialog">
   <h3>✏️ Modifica canto</h3>
   <p class="muted">Gli accordi vanno tra parentesi quadre, agganciati alla

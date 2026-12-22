@@ -1,0 +1,74 @@
+// Tempo liturgico, scalette salvate, condivisione e Annulla.
+export const TEMPI = ['Avvento', 'Natale', 'Quaresima', 'Pasqua'];
+// Canti dei canzonieri privati riconosciuti da un'impronta dell'id,
+// così nel codice pubblico non compaiono i loro titoli.
+const BY_HASH = {"3c0097b1":"Avvento","0e2fca96":"Avvento","8ee8dba4":"Avvento","3f67a640":"Avvento","ec8a4eb5":"Avvento","3e28bc8e":"Avvento","07b0fa79":"Avvento","8f62e17f":"Avvento","a849e49d":"Avvento","28be12b5":"Avvento","24c75ea1":"Natale","971e153d":"Natale","b3f01295":"Natale","f3b84aca":"Natale","12c7450c":"Natale","22fb04df":"Natale","de896911":"Natale","1d9a8fb5":"Natale","6193f614":"Natale","083c02f6":"Natale","75d9e6b0":"Natale","85e609be":"Natale","a06aa370":"Natale","3d78e03d":"Natale","6662fabc":"Natale","9114e4f7":"Natale","0681a1d7":"Natale","54a8e55c":"Natale","f854405d":"Quaresima","c565ef0e":"Quaresima","3a1ca986":"Quaresima","0aece938":"Quaresima","a4e95843":"Quaresima","95f9fbcb":"Quaresima","9b9e4c56":"Quaresima","38bba5e0":"Quaresima","b0373cfe":"Pasqua","4aeff8d4":"Pasqua","0b02da4e":"Pasqua","aaa3d605":"Pasqua","fa964b47":"Pasqua","fcbf4910":"Pasqua","48f040d8":"Pasqua","b2511e0f":"Pasqua","0b9bbd34":"Pasqua","0fbbd996":"Pasqua","bf048c29":"Pasqua","714d0f60":"Pasqua","456a5418":"Pasqua","b078680d":"Pasqua","f2d90329":"Pasqua","013ef7eb":"Pasqua","3ecca5d6":"Pasqua"};
+function hash(s) {
+  let x = 0x811c9dc5;
+  for (const c of s) x = Math.imul(x ^ c.codePointAt(0), 0x01000193) >>> 0;
+  return x.toString(16).padStart(8, '0');
+}
+export const inTempo = (song, tempo) => BY_HASH[hash(song.id)] === tempo
+  || String(song.category ?? '').includes(tempo);
+
+export function validScalette(v) {
+  return (Array.isArray(v) ? v : []).filter((s) => s && typeof s.name === 'string'
+    && typeof s.date === 'string' && Array.isArray(s.ids)
+    && s.ids.every((x) => typeof x === 'string'));
+}
+export const itDate = (iso) => iso.split('-').reverse().join('/');
+
+export async function shareText(text) {
+  if (navigator.share) {
+    try { await navigator.share({ text }); return; }
+    catch (e) { if (e.name === 'AbortError') return; }
+  }
+  window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
+}
+
+// Copia di sicurezza prima di una cancellazione (un livello).
+function store(mode, run) {
+  return new Promise((resolve, reject) => {
+    const open = indexedDB.open('libro-canti', 1);
+    open.onupgradeneeded = () => open.result.createObjectStore('undo');
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const tx = open.result.transaction('undo', mode);
+      const req = run(tx.objectStore('undo'));
+      tx.oncomplete = () => { open.result.close(); resolve(req.result); };
+      tx.onerror = () => { open.result.close(); reject(tx.error); };
+    };
+  });
+}
+export function snapshot(label, keys) {
+  const values = Object.fromEntries(keys.map((k) => [k, localStorage.getItem(k)]));
+  return store('readwrite', (s) => s.put({ label, values, at: Date.now() }, 'last'))
+    .then(() => true, () => false);
+}
+export const lastSnapshot = () => store('readonly', (s) => s.get('last')).catch(() => null);
+export async function undoLast() {
+  const last = await lastSnapshot();
+  if (!last) { alert('Non c’è niente da annullare.'); return; }
+  const time = new Date(last.at).toLocaleString('it-IT');
+  if (!confirm(`Annullare «${last.label}» (${time})? Si torna a com’era prima.`)) return;
+  try {
+    for (const [k, v] of Object.entries(last.values)) {
+      if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v);
+    }
+  } catch { alert('Spazio del telefono insufficiente: annullamento non riuscito.'); return; }
+  await store('readwrite', (s) => s.delete('last'));
+  location.reload();
+}
+export function offerUndo(label) {
+  document.querySelector('#undo-bar')?.remove();
+  const bar = document.createElement('div');
+  bar.id = 'undo-bar';
+  const text = document.createElement('span');
+  text.textContent = `${label}: fatto.`;
+  const button = document.createElement('button');
+  button.type = 'button'; button.className = 'btn'; button.textContent = '↩️ Annulla';
+  button.onclick = undoLast;
+  bar.append(text, button);
+  document.body.append(bar);
+  setTimeout(() => bar.remove(), 10000);
+}
