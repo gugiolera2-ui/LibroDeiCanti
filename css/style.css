@@ -209,3 +209,10 @@ body.song-open .hint, body.song-open .page-bar { flex: 0 0 auto; }
 #back { margin-right: 14px; }
 dialog .controls { position: static; background: transparent; }
 dialog#settings { max-height: 92dvh; overflow-y: auto; }
+
+.word { display: inline-block; vertical-align: bottom; max-width: 100%; }
+/* Pulsanti del canto più comodi da toccare */
+.page-bar .btn-mini { min-height: 46px; min-width: 29px; }
+.page-bar #down, .page-bar #up { min-width: 42px; font-size: 1.4rem !important; }
+.page-bar { height: auto; }
+#back { margin-right: 4px; }

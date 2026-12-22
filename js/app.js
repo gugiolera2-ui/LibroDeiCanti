@@ -231,6 +231,7 @@ document.addEventListener('click', (e) => {
     state.songId = songBtn.dataset.song; state.transpose = transposeMemory[state.songId] ?? 0;
     recent = [state.songId, ...recent.filter((x) => x !== state.songId)].slice(0, 8);
     localStorage.setItem('canti_recent', JSON.stringify(recent));
+    history.pushState({ screen: 'song' }, '');
     render();
     window.scrollTo(0, 0); return;
   }
@@ -488,6 +489,7 @@ function mount(html) {
 }
 function renderHome() {
   document.body.classList.remove('song-open');
+  keepAwake();
   const songs = allSongs();
   const favs = songs.filter((x) => favorites.has(x.id));
   const groups = [];
@@ -534,29 +536,31 @@ function renderHome() {
       <span><b>Tutti i canti</b></span><span class="tag">${songs.length}</span></button></section>`);
   view.querySelector('#search').oninput = (e) => {
     state.query = e.target.value;
-    if (state.query) { state.view = 'list'; state.category = 'all'; renderList(); }
+    if (state.query) { enterList(); state.category = 'all'; renderList(); }
   };
   view.querySelectorAll('[data-section]').forEach((b) =>
     b.addEventListener('click', () => {
-      state.category = b.dataset.section; state.view = 'list'; renderList();
+      enterList(); state.category = b.dataset.section; renderList(); window.scrollTo(0, 0);
     }));
   wireRows(renderHome);
 }
 function renderList() {
   document.body.classList.remove('song-open');
+  keepAwake();
   const categories = [...new Set(allSongs().flatMap(cats))].sort();
   const norm = (t) => t.toLowerCase().normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '').replace(/['’]/g, ' ');
-  const query = norm(state.query).trim();
+  const fold = (t) => norm(t).replace(/j/g, 'i');
+  const query = fold(state.query).trim();
   const inCat = (song) => state.category === 'all'
     || (state.category === '⭐ Preferiti'
       ? favorites.has(song.id) : cats(song).includes(state.category));
   const score = (song) => {
     if (!query) return 1;
-    const title = norm(song.title);
+    const title = fold(song.title);
     if (title.includes(query)) return 3;
     if (query.split(/\s+/).every((w) => title.includes(w))) return 2;
-    return norm(song.body).includes(query) ? 1 : 0;
+    return fold(song.body).includes(query) ? 1 : 0;
   };
   const results = allSongs().filter(inCat)
     .map((song) => [score(song), song]).filter(([n]) => n > 0)
@@ -585,7 +589,7 @@ function renderList() {
       </button>`).join('')
       || '<p class="muted">Nessun canto trovato.</p>'}`);
     view.querySelector('#go-home')?.addEventListener('click', () => {
-    state.view = 'home'; state.query = ''; renderHome();
+    if (history.state?.screen === 'list') history.back(); else showHome();
   });
   view.querySelector('#search').oninput = (e) => {
     state.query = e.target.value;
@@ -618,9 +622,16 @@ function renderLine(rawLine, semitones, targetKeyPc, minor = false) {
   // ChordPro: [Accordo]sillaba — ogni accordo sopra la sua sillaba.
   const parts = line.split(/(\[[^\]]+\])/).filter(Boolean);
   let html = '';
+  let word = ''; // segmenti della parola in corso: non va mai spezzata
+  const closeWord = () => {
+    if (word) html += `<span class="word">${word}</span>`;
+    word = '';
+  };
+  const add = (segment, text) => { word += segment; if (/\s$/.test(text)) closeWord(); };
   let pendingChord = null;
   const flush = (text) => {
-    html += `<span class="chorded"><span class="chord">${pendingChord ? esc(transposeChord(pendingChord, semitones, state.notation, targetKeyPc, minor)) : ''}</span><span class="syllable">${esc(text)}</span></span>`;
+    const segment = `<span class="chorded"><span class="chord">${pendingChord ? esc(transposeChord(pendingChord, semitones, state.notation, targetKeyPc, minor)) : ''}</span><span class="syllable">${esc(text) || '\u200b'}</span></span>`;
+    add(segment, text);
     pendingChord = null;
   };
   for (const part of parts) {
@@ -630,18 +641,20 @@ function renderLine(rawLine, semitones, targetKeyPc, minor = false) {
     } else {
       // Spezza in parole per andare a capo bene, accordo sulla prima.
       const words = part.split(/(?<= )/);
-      words.forEach((word, i) => {
-        if (i === 0) flush(word);
-        else html += `<span class="chorded"><span class="chord"></span><span class="syllable">${esc(word)}</span></span>`;
+      words.forEach((piece, i) => {
+        if (i === 0) flush(piece);
+        else add(`<span class="chorded"><span class="chord"></span><span class="syllable">${esc(piece)}</span></span>`, piece);
       });
     }
   }
   if (pendingChord) flush('');
+  closeWord();
   return `<p class="song-line">${html}</p>`;
 }
 
 function renderSong(song) {
   document.body.classList.add('song-open');
+  keepAwake();
   const originalPc = keyPc(song.key);
   const minor = isMinorKey(song.key);
   const targetPc = originalPc + state.transpose;
@@ -689,17 +702,7 @@ function renderSong(song) {
     </div>`;
   const on = (id, fn) => view.querySelector(id).addEventListener('click', fn);
   on('#back', () => {
-    state.songId = null; state.page = 0;
-    const back = state.returnTo;
-    if (back) {
-      state.view = back.view; state.category = back.category;
-      state.query = back.query;
-    }
-    render();
-    if (back) {
-      reopenGroups(back.open ?? []);
-      requestAnimationFrame(() => window.scrollTo(0, back.scroll));
-    }
+    if (history.state?.screen === 'song') history.back(); else leaveSong();
   });
   on('#down', () => { state.transpose = ((state.transpose - 1 + 6) % 12 + 12) % 12 - 6;
     transposeMemory[song.id] = state.transpose;
@@ -827,6 +830,56 @@ function setupPinch() {
   el.addEventListener('touchend', () => { dist = null; });
 }
 
+// Navigazione: il tasto Indietro del telefono torna alla schermata
+// precedente invece di chiudere l'app.
+let homeReturn = null;
+function enterList() {
+  if (state.view === 'list') return;
+  homeReturn = { scroll: window.scrollY, open: openGroups() };
+  state.view = 'list';
+  history.pushState({ screen: 'list' }, '');
+}
+function showHome() {
+  state.view = 'home'; state.query = ''; state.songId = null;
+  render();
+  reopenGroups(homeReturn?.open ?? []);
+  const scroll = homeReturn?.scroll ?? 0;
+  requestAnimationFrame(() => window.scrollTo(0, scroll));
+}
+function leaveSong() {
+  const back = state.returnTo;
+  state.songId = null; state.page = 0;
+  if (back) {
+    state.view = back.view; state.category = back.category;
+    state.query = back.query;
+  }
+  render();
+  if (back) {
+    reopenGroups(back.open ?? []);
+    requestAnimationFrame(() => window.scrollTo(0, back.scroll));
+  }
+}
+history.scrollRestoration = 'manual';
+history.replaceState(null, '');
+window.addEventListener('popstate', () => {
+  if (state.songId) leaveSong(); else if (state.view !== 'home') showHome();
+});
+
+// 3 Schermo sempre acceso mentre è aperto un canto (se il telefono lo consente).
+let wakeLock = null; let wakePending = false;
+async function keepAwake() {
+  if (!navigator.wakeLock || wakePending) return;
+  wakePending = true;
+  try {
+    if (state.songId && document.visibilityState === 'visible') {
+      if (!wakeLock || wakeLock.released) wakeLock = await navigator.wakeLock.request('screen');
+    } else if (wakeLock) { await wakeLock.release(); wakeLock = null; }
+  } catch { wakeLock = null; /* batteria scarica o permesso negato */ }
+  wakePending = false;
+  if (!state.songId && wakeLock) keepAwake();
+}
+document.addEventListener('visibilitychange', keepAwake);
+
 function groupName(d) {
   return d.querySelector('summary').firstChild.textContent.trim();
 }
@@ -853,7 +906,7 @@ function render() {
 }
 
 document.querySelector('#credits').textContent =
-  'Libro dei Canti v1.14.6 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
+  'Libro dei Canti v1.14.7 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
   + 'Canti tradizionali e di pubblico dominio; armonizzazioni per chitarra.';
 // --- Banca dati Locale/Online ---
 // Il modo Online si salva solo dopo un collegamento riuscito: se il
