@@ -961,14 +961,22 @@ function startScroll() {
     <span></span><button type="button" class="btn" data-s="1" aria-label="Più veloce">🐇</button>
     <button type="button" class="btn" data-s="0">⏹ Stop</button>`;
   const label = bar.querySelector('span');
-  label.textContent = speed;
+  // Prima il foglio sta fermo il tempo di cantare mezza schermata, poi
+  // prende velocità piano: così le prime righe non scappano via.
+  let waited = 0; let moving = 0; // waited: da 0 a 1; moving: ms di scorrimento
+  const show = () => {
+    const left = Math.ceil((1 - waited) * pager.clientHeight / 2 / (speed * 5));
+    const text = waited < 1 ? `⏳${left} · ${speed}` : String(speed);
+    if (label.textContent !== text) label.textContent = text;
+  };
+  show();
   bar.addEventListener('click', (e) => {
     const b = e.target.closest('[data-s]');
     if (!b) return;
     if (b.dataset.s === '0') { stopScroll(); return; }
     speed = Math.min(10, Math.max(1, speed + Number(b.dataset.s)));
     localStorage.setItem('canti_speed', String(speed));
-    label.textContent = speed;
+    show();
   });
   document.body.append(bar);
   let last = null; let pos = 0; let expected = 0;
@@ -976,8 +984,16 @@ function startScroll() {
   const step = (now) => {
     if (!scroller) return;
     // Se sposti il foglio col dito, si riparte da dove l'hai lasciato.
-    if (Math.abs(pager.scrollTop - expected) > 3) pos = pager.scrollTop;
-    if (last !== null) pos += (speed * 5 * Math.min(now - last, 100)) / 1000;
+    if (Math.abs(pager.scrollTop - expected) > 3) { pos = pager.scrollTop; waited = 1; }
+    const ms = last === null ? 0 : Math.min(now - last, 100);
+    if (waited < 1) {
+      waited = Math.min(1, waited + ms / (1000 * pager.clientHeight / 2 / (speed * 5)));
+    } else {
+      // In 10 secondi si passa da un quinto alla velocità scelta.
+      moving += ms;
+      pos += (speed * 5 * ms * Math.min(1, .2 + moving / 12500)) / 1000;
+    }
+    show();
     last = now;
     pager.scrollTop = pos; expected = pager.scrollTop;
     scroller.frame = requestAnimationFrame(step);
@@ -1168,7 +1184,7 @@ function render() {
 }
 
 document.querySelector('#credits').textContent =
-  'Libro dei Canti v1.19.0 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
+  'Libro dei Canti v1.20.0 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
   + 'Canti tradizionali e di pubblico dominio; armonizzazioni per chitarra.';
 // --- Banca dati Locale/Online ---
 // Il modo Online si salva solo dopo un collegamento riuscito: se il
