@@ -987,11 +987,11 @@ function renderSong(song) {
   // è la pagina del canto. Comandi secondari nella rotella.
   view.innerHTML = `
     <div class="song-tools no-print">
-      <button type="button" class="btn" id="scroll-toggle">▶ Scorri</button>
+      <button type="button" class="btn" id="scroll-toggle" aria-label="Scorri" title="Scorri">▶</button>
       <button type="button" class="btn" id="rit-setup">🔁 Rit.${rit ? ` ×${ritTimes(rit.after)}` : ''}</button>
       <button type="button" class="btn" id="chords-toggle">${state.hideChords ? '🎸 Accordi' : '🙈 Solo testo'}</button>
       <a class="btn" id="listen" target="_blank" rel="noopener"
-         href="https://www.youtube.com/results?search_query=${esc(encodeURIComponent(`${song.title} canto`))}">🎧 Ascolta</a>
+         href="https://www.youtube.com/results?search_query=${esc(encodeURIComponent(`${song.title} canto`))}" aria-label="Ascolta" title="Ascolta">🎧</a>
     </div>
     <div class="pager" id="pager">
       <div class="song-body paged" id="song-body" style="--fs:${state.fontScale}">
@@ -1309,7 +1309,7 @@ function render() {
 }
 
 document.querySelector('#credits').textContent =
-  'Libro dei Canti v1.21.0 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
+  'Libro dei Canti v1.22.0 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
   + 'Canti tradizionali e di pubblico dominio; armonizzazioni per chitarra.';
 // --- Banca dati Locale/Online ---
 // Il modo Online si salva solo dopo un collegamento riuscito: se il
