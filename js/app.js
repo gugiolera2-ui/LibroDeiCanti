@@ -848,6 +848,114 @@ function renderLine(rawLine, semitones, targetKeyPc, minor = false) {
   return `<p class="song-line">${html}</p>`;
 }
 
+// Dove torna il ritornello: si ricorda canto per canto, su questo dispositivo.
+// Le righe sono quelle del testo; se il testo cambia, l'impostazione decade.
+function allRits() {
+  try { return JSON.parse(localStorage.getItem('canti_rit') ?? '{}'); }
+  catch { return {}; }
+}
+function ritFor(song) {
+  const rit = allRits()[song.id];
+  return rit && rit.check === hash(song.body) ? rit : null;
+}
+const ritTimes = (after) => Object.values(after).reduce((a, b) => a + b, 0);
+const RIT_LABEL = /^\s*(\d\W\s*)?(\[[^\]]*\]\s*)*(rit\b|ritornello|coro\b|r[.:])/i;
+// Righe da toccare: solo quelle con parole; gli accordi sopra stanno con loro.
+function ritUnits(body) {
+  const units = []; let start = null; let gap = true;
+  body.split('\n').forEach((line, i) => {
+    if (!line.trim()) { gap = true; start = null; return; }
+    const bare = line.replace(/\[[^\]]*\]/g, '').replace(/\s+/g, ' ').trim();
+    const free = transposeFreeChordLine(line, 0, state.notation, 0, false);
+    const chords = !/\p{L}/u.test(bare)
+      || (free && free.every((seg) => seg.chord || !/\p{L}/u.test(seg.text)));
+    start ??= i;
+    if (chords) return;
+    units.push({ start, end: i, text: bare, gap, label: RIT_LABEL.test(line) });
+    start = null; gap = false;
+  });
+  return units;
+}
+// Proposta: il ritornello segnato «Rit.» e un ritorno dopo ogni strofa.
+function guessRit(units) {
+  const from = units.findIndex((u) => u.label);
+  if (from < 0) return { from: null, to: null, after: {} };
+  let to = from;
+  while (units[to + 1] && !units[to + 1].gap && !units[to + 1].label
+    && !/^\d/.test(units[to + 1].text)) to += 1;
+  // Senza righe vuote non si capisce dove finisce: lo si sceglie a mano.
+  if (!units.some((u, i) => i && u.gap)) return { from: null, to: null, after: {} };
+  const after = {};
+  units.forEach((u, i) => {
+    const next = units[i + 1];
+    const stanzaEnd = !next || next.gap;
+    if (stanzaEnd && (i < from || i > to) && !next?.label) after[i] = 1;
+  });
+  return { from, to, after };
+}
+function openRitDialog(song) {
+  const units = ritUnits(song.body);
+  if (!units.length) return;
+  const saved = ritFor(song);
+  let { from, to, after } = saved ? {
+    from: units.findIndex((u) => u.start === saved.from),
+    to: units.findIndex((u) => u.end === saved.to),
+    after: Object.fromEntries(Object.entries(saved.after)
+      .map(([line, n]) => [units.findIndex((u) => u.end === Number(line)), n])),
+  } : guessRit(units);
+  let picking = from === null ? 'from' : null;
+  const dialog = document.createElement('dialog');
+  dialog.id = 'rit-dialog';
+  dialog.innerHTML = `<h3>🔁 Ritornello</h3><p class="rit-help"></p>
+    <div class="rit-lines">${units.map((u, i) => `<button type="button" data-u="${i}"
+      class="${u.gap && i ? 'gap' : ''}"><span>${esc(u.text)}</span><b></b></button>`).join('')}</div>
+    <div class="controls"><button type="button" class="btn" data-ok>Salva</button>
+    <button type="button" class="btn" data-repick>Cambia ritornello</button>
+    <button type="button" class="btn" data-off>Togli</button>
+    <button type="button" class="btn" data-cancel>Annulla</button></div>`;
+  const show = () => {
+    dialog.querySelector('.rit-help').textContent = picking === 'from'
+      ? 'Tocca la PRIMA riga del ritornello.'
+      : picking === 'to' ? 'Ora tocca l’ULTIMA riga del ritornello.'
+        : `Tocca la riga dopo la quale si ricanta (di nuovo: 2, 3 volte). Torna ${ritTimes(after)} volte.`;
+    dialog.querySelectorAll('[data-u]').forEach((row, i) => {
+      row.classList.toggle('rit', from !== null && i >= from && i <= (to ?? from));
+      row.querySelector('b').textContent = after[i] ? `🔁${after[i] > 1 ? `×${after[i]}` : ''}` : '';
+    });
+    dialog.querySelector('[data-ok]').disabled = picking !== null;
+  };
+  const close = (all) => {
+    localStorage.setItem('canti_rit', JSON.stringify(all));
+    dialog.close(); state.page = 0; render();
+  };
+  dialog.addEventListener('click', (e) => {
+    const row = e.target.closest('[data-u]');
+    if (row) {
+      const i = Number(row.dataset.u);
+      if (picking === 'from') { from = i; to = null; after = {}; picking = 'to'; }
+      else if (picking === 'to') { to = Math.max(i, from); from = Math.min(i, from); picking = null; }
+      else after[i] = ((after[i] ?? 0) + 1) % 4;
+      show();
+    }
+    if (e.target.closest('[data-repick]')) { picking = 'from'; from = null; to = null; show(); }
+    if (e.target.closest('[data-ok]')) {
+      const all = allRits();
+      const at = Object.fromEntries(Object.entries(after).filter(([, n]) => n)
+        .map(([i, n]) => [units[i].end, n]));
+      if (ritTimes(at)) {
+        all[song.id] = { check: hash(song.body), from: units[from].start, to: units[to].end, after: at };
+      } else delete all[song.id];
+      close(all);
+    }
+    if (e.target.closest('[data-off]')) { const all = allRits(); delete all[song.id]; close(all); }
+    if (e.target.closest('[data-cancel]')) dialog.close();
+  });
+  dialog.addEventListener('close', () => dialog.remove());
+  document.body.append(dialog);
+  show();
+  dialog.showModal();
+}
+
 function renderSong(song) {
   document.body.classList.add('song-open');
   keepAwake();
@@ -855,18 +963,32 @@ function renderSong(song) {
   const minor = isMinorKey(song.key);
   const targetPc = originalPc + state.transpose;
   const capo = capoSuggestion(((targetPc % 12) + 12) % 12, minor);
-  const body = song.body.split('\n').map((line) => {
+  const renderRow = (line) => {
     if (!line.trim()) return '<div class="stanza-gap"></div>';
     if (/^(Rit\.|Ritornello|Strofa|Coro)/i.test(line.trim()) && !line.includes('[')) {
       return `<p class="section-label">${esc(line.trim())}</p>`;
     }
     return renderLine(line, state.transpose, targetPc, minor);
+  };
+  const lines = song.body.split('\n');
+  const rows = lines.map(renderRow);
+  // 🔁 Il ritornello scritto una volta sola si ripete dove si canta.
+  const rit = ritFor(song);
+  const body = rows.map((html, i) => {
+    let again = '';
+    if (rit) {
+      const copy = rows.slice(rit.from, rit.to + 1).join('');
+      again = `<div class="rit-again"><p class="section-label">🔁 Ritornello</p>${copy}</div>`
+        .repeat(rit.after[i] ?? 0);
+    }
+    return html + again;
   }).join('');
   // Solo pagine, come un ePub: barra minima in basso, tutto il resto
   // è la pagina del canto. Comandi secondari nella rotella.
   view.innerHTML = `
     <div class="song-tools no-print">
       <button type="button" class="btn" id="scroll-toggle">▶ Scorri</button>
+      <button type="button" class="btn" id="rit-setup">🔁 Rit.${rit ? ` ×${ritTimes(rit.after)}` : ''}</button>
       <button type="button" class="btn" id="chords-toggle">${state.hideChords ? '🎸 Accordi' : '🙈 Solo testo'}</button>
       <a class="btn" id="listen" target="_blank" rel="noopener"
          href="https://www.youtube.com/results?search_query=${esc(encodeURIComponent(`${song.title} canto`))}">🎧 Ascolta</a>
@@ -1002,6 +1124,9 @@ function startScroll() {
 }
 function setupTools() {
   view.querySelector('#scroll-toggle')?.addEventListener('click', startScroll);
+  view.querySelector('#rit-setup')?.addEventListener('click', () => {
+    stopScroll(); openRitDialog(allSongs().find((x) => x.id === state.songId));
+  });
   view.querySelector('#chords-toggle')?.addEventListener('click', () => {
     state.hideChords = !state.hideChords;
     localStorage.setItem('canti_nochords', state.hideChords ? '1' : '0');
@@ -1184,7 +1309,7 @@ function render() {
 }
 
 document.querySelector('#credits').textContent =
-  'Libro dei Canti v1.20.0 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
+  'Libro dei Canti v1.21.0 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
   + 'Canti tradizionali e di pubblico dominio; armonizzazioni per chitarra.';
 // --- Banca dati Locale/Online ---
 // Il modo Online si salva solo dopo un collegamento riuscito: se il

@@ -251,3 +251,18 @@ dialog#settings { max-height: 92dvh; overflow-y: auto; }
   z-index: 3; background: var(--card); border-bottom: 1px solid var(--border); }
 .area-fav > .fav-group[open] > summary { background: var(--accent-soft); }
 .area-recent > .fav-group[open] > summary { background: var(--bg); }
+
+/* Ritornello ripetuto */
+.rit-again { border-left: 3px solid var(--accent); padding-left: 8px; margin: 8px 0; }
+#rit-dialog { width: min(94vw, 560px); max-height: 92dvh; }
+#rit-dialog[open] { display: flex; flex-direction: column; }
+#rit-dialog h3, .rit-help { margin: 0 0 8px; }
+.rit-lines { overflow-y: auto; flex: 1 1 auto; min-height: 0; }
+.rit-lines button { display: flex; justify-content: space-between; gap: 8px; width: 100%;
+  text-align: left; font: inherit; color: inherit; background: transparent; border: 0;
+  border-bottom: 1px solid var(--border); padding: 9px 6px; }
+.rit-lines button.gap { margin-top: 14px; }
+.rit-lines button.rit { background: var(--accent-soft); font-weight: 700; }
+.rit-lines b { white-space: nowrap; }
+#rit-dialog .controls { position: static; background: transparent; flex-wrap: wrap;
+  overflow: visible; flex: 0 0 auto; margin: 10px 0 0; padding: 0; }
