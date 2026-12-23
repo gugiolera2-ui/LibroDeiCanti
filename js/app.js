@@ -1097,8 +1097,9 @@ function startScroll() {
   // Prima il foglio sta fermo il tempo di cantare mezza schermata, poi
   // prende velocità piano: così le prime righe non scappano via.
   let waited = 0; let moving = 0; // waited: da 0 a 1; moving: ms di scorrimento
+  let intro = 8000; // ms in più, per suonare l'introduzione
   const show = () => {
-    const left = Math.ceil((1 - waited) * pager.clientHeight / 2 / (speed * 5));
+    const left = Math.ceil(intro / 1000 + (1 - waited) * pager.clientHeight / 2 / (speed * 5));
     const text = waited < 1 ? `⏳${left} · ${speed}` : String(speed);
     if (label.textContent !== text) label.textContent = text;
   };
@@ -1117,9 +1118,11 @@ function startScroll() {
   const step = (now) => {
     if (!scroller) return;
     // Se sposti il foglio col dito, si riparte da dove l'hai lasciato.
-    if (Math.abs(pager.scrollTop - expected) > 3) { pos = pager.scrollTop; waited = 1; }
+    if (Math.abs(pager.scrollTop - expected) > 3) { pos = pager.scrollTop; waited = 1; intro = 0; }
     const ms = last === null ? 0 : Math.min(now - last, 100);
-    if (waited < 1) {
+    if (intro > 0) {
+      intro = Math.max(0, intro - ms);
+    } else if (waited < 1) {
       waited = Math.min(1, waited + ms / (1000 * pager.clientHeight / 2 / (speed * 5)));
     } else {
       // In 10 secondi si passa da un quinto alla velocità scelta.
@@ -1320,7 +1323,7 @@ function render() {
 }
 
 document.querySelector('#credits').textContent =
-  'Libro dei Canti v1.22.1 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
+  'Libro dei Canti v1.23.0 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
   + 'Canti tradizionali e di pubblico dominio; armonizzazioni per chitarra.';
 // --- Banca dati Locale/Online ---
 // Il modo Online si salva solo dopo un collegamento riuscito: se il
