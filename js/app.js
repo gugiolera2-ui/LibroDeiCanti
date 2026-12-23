@@ -876,6 +876,17 @@ function ritUnits(body) {
   });
   return units;
 }
+// Dove torna di solito: alla fine di ogni strofa; se non ce ne sono, in fondo.
+function guessReturns(units, from, to) {
+  const after = {};
+  units.forEach((u, i) => {
+    const next = units[i + 1];
+    const stanzaEnd = !next || next.gap;
+    if (stanzaEnd && (i < from || i > to) && !next?.label) after[i] = 1;
+  });
+  if (!Object.keys(after).length) after[units.length - 1] = 1;
+  return after;
+}
 // Proposta: il ritornello segnato «Rit.» e un ritorno dopo ogni strofa.
 function guessRit(units) {
   const from = units.findIndex((u) => u.label);
@@ -885,13 +896,7 @@ function guessRit(units) {
     && !/^\d/.test(units[to + 1].text)) to += 1;
   // Senza righe vuote non si capisce dove finisce: lo si sceglie a mano.
   if (!units.some((u, i) => i && u.gap)) return { from: null, to: null, after: {} };
-  const after = {};
-  units.forEach((u, i) => {
-    const next = units[i + 1];
-    const stanzaEnd = !next || next.gap;
-    if (stanzaEnd && (i < from || i > to) && !next?.label) after[i] = 1;
-  });
-  return { from, to, after };
+  return { from, to, after: guessReturns(units, from, to) };
 }
 function openRitDialog(song) {
   const units = ritUnits(song.body);
@@ -917,12 +922,15 @@ function openRitDialog(song) {
     dialog.querySelector('.rit-help').textContent = picking === 'from'
       ? 'Tocca la PRIMA riga del ritornello.'
       : picking === 'to' ? 'Ora tocca l’ULTIMA riga del ritornello.'
-        : `Tocca la riga dopo la quale si ricanta (di nuovo: 2, 3 volte). Torna ${ritTimes(after)} volte.`;
+        : ritTimes(after)
+          ? `Torna ${ritTimes(after)} volte, dove vedi 🔁. Tocca una riga per aggiungere o togliere, poi Salva.`
+          : 'Ora tocca la riga dopo la quale si ricanta.';
     dialog.querySelectorAll('[data-u]').forEach((row, i) => {
       row.classList.toggle('rit', from !== null && i >= from && i <= (to ?? from));
       row.querySelector('b').textContent = after[i] ? `🔁${after[i] > 1 ? `×${after[i]}` : ''}` : '';
     });
-    dialog.querySelector('[data-ok]').disabled = picking !== null;
+    // Senza un punto di ritorno non c'è niente da salvare.
+    dialog.querySelector('[data-ok]').disabled = picking !== null || !ritTimes(after);
   };
   const close = (all) => {
     localStorage.setItem('canti_rit', JSON.stringify(all));
@@ -933,7 +941,10 @@ function openRitDialog(song) {
     if (row) {
       const i = Number(row.dataset.u);
       if (picking === 'from') { from = i; to = null; after = {}; picking = 'to'; }
-      else if (picking === 'to') { to = Math.max(i, from); from = Math.min(i, from); picking = null; }
+      else if (picking === 'to') {
+        to = Math.max(i, from); from = Math.min(i, from); picking = null;
+        after = guessReturns(units, from, to); // così si vede subito dove torna
+      }
       else after[i] = ((after[i] ?? 0) + 1) % 4;
       show();
     }
@@ -1309,7 +1320,7 @@ function render() {
 }
 
 document.querySelector('#credits').textContent =
-  'Libro dei Canti v1.22.0 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
+  'Libro dei Canti v1.22.1 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
   + 'Canti tradizionali e di pubblico dominio; armonizzazioni per chitarra.';
 // --- Banca dati Locale/Online ---
 // Il modo Online si salva solo dopo un collegamento riuscito: se il

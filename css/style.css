@@ -267,3 +267,4 @@ dialog#settings { max-height: 92dvh; overflow-y: auto; }
 #rit-dialog .controls { position: static; background: transparent; flex-wrap: wrap;
   overflow: visible; flex: 0 0 auto; margin: 10px 0 0; padding: 0; }
 .song-tools #scroll-toggle, .song-tools #listen { min-width: 52px; text-align: center; }
+#rit-dialog [data-ok]:disabled { opacity: .4; }
