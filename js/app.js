@@ -138,7 +138,7 @@ swatches.innerHTML = THEMES.map(([id, label, bg, fg]) =>
 swatches.querySelectorAll('.theme-swatch').forEach((el) =>
   el.addEventListener('click', () => setTheme(el.dataset.theme)));
 document.querySelector('#settings-open').addEventListener('click', () =>
-  document.querySelector('#settings').showModal());
+{ renderBooks(); document.querySelector('#settings').showModal(); });
 setTheme(state.theme, true);
 function applyCustomColors() {
   const root = document.documentElement.style;
@@ -483,6 +483,42 @@ function cats(song) {
       (k) => k.toLowerCase() === c.toLowerCase()) ?? c)
     .filter(Boolean);
 }
+// 📚 Libri d'origine: si sceglie quali mostrare (su questo dispositivo).
+// I canti con la stellina restano sempre visibili, di qualunque libro.
+const bookName = (song) => String(song.author ?? '')
+  .replace(/\s*(n\.\s*)?[A-Z]?\d+\w?\s*$/i, '').trim();
+function bookList(songs) {
+  const count = new Map();
+  for (const s of songs) count.set(bookName(s), (count.get(bookName(s)) ?? 0) + 1);
+  const big = [...count].filter(([name, n]) => name && n >= 10).sort((a, b) => b[1] - a[1]);
+  const rest = songs.length - big.reduce((sum, [, n]) => sum + n, 0);
+  return rest ? [...big, ['Altri', rest]] : big;
+}
+function hiddenBooks() {
+  try { return new Set(JSON.parse(localStorage.getItem('canti_books_off') ?? '[]')); }
+  catch { return new Set(); }
+}
+function shownSongs() {
+  const songs = allSongs();
+  const off = hiddenBooks();
+  if (!off.size) return songs;
+  const books = new Set(bookList(songs).map(([name]) => name));
+  return songs.filter((s) => favorites.has(s.id)
+    || !off.has(books.has(bookName(s)) ? bookName(s) : 'Altri'));
+}
+function renderBooks() {
+  const off = hiddenBooks();
+  document.querySelector('#books').innerHTML = bookList(allSongs())
+    .map(([name, n]) => `<label class="book"><input type="checkbox" value="${esc(name)}"
+      ${off.has(name) ? '' : 'checked'}> <span>${esc(name)}</span> <span class="tag">${n}</span></label>`)
+    .join('');
+}
+document.querySelector('#books').addEventListener('change', () => {
+  const off = [...document.querySelectorAll('#books input:not(:checked)')].map((i) => i.value);
+  localStorage.setItem('canti_books_off', JSON.stringify(off));
+  render();
+});
+
 function songRow(song) {
   return `<button type="button" class="song-row" data-song="${esc(song.id)}">
     <span><b>${esc(song.title)}</b><br>
@@ -533,7 +569,8 @@ function renderHome() {
   const others = favs.filter((x) => !cats(x).some((c) => LITURGICAL_ORDER.includes(c)));
   if (others.length) groups.push(['Altri preferiti', others]);
   const counts = new Map();
-  for (const song of songs) for (const c of cats(song)) {
+  const shown = shownSongs();
+  for (const song of shown) for (const c of cats(song)) {
     counts.set(c, (counts.get(c) ?? 0) + 1);
   }
   const sections = [...counts.entries()].sort((a, b) => {
@@ -547,6 +584,7 @@ function renderHome() {
     </div>
     ${recent.length ? `<section class="area area-recent"><details class="fav-group"><summary>🕘 Ultimi aperti <span class="tag">${recent.length}</span></summary>
       ${recent.map((id) => songs.find((x) => x.id === id)).filter(Boolean).map(songRow).join('')}</details></section>` : ''}
+    ${hiddenBooks().size ? `<p class="muted">📚 Libri filtrati: ${shown.length} canti su ${songs.length}, stelline comprese. Si cambia in ⚙️.</p>` : ''}
     <section class="area area-scaletta"><details class="fav-group"><summary>📋 Scaletta della celebrazione <span class="tag">${scaletta.length}</span></summary>
     ${scaletta.length ? `
       ${scaletta.map((id) => songs.find((x) => x.id === id)).filter(Boolean)
@@ -577,7 +615,7 @@ function renderHome() {
     ${sections.map(([c, n]) => `<button type="button" class="song-row" data-section="${esc(c)}">
       <span><b>${esc(c)}</b></span><span class="tag">${n}</span></button>`).join('')}
     <button type="button" class="song-row" data-section="all">
-      <span><b>Tutti i canti</b></span><span class="tag">${songs.length}</span></button></section>`);
+      <span><b>Tutti i canti</b></span><span class="tag">${shown.length}</span></button></section>`);
   view.querySelector('#search').oninput = (e) => {
     state.query = e.target.value;
     if (state.query) { enterList(); state.category = 'all'; renderList(); }
@@ -727,7 +765,7 @@ document.querySelector('#undo-last').addEventListener('click', undoLast);
 function renderList() {
   document.body.classList.remove('song-open');
   keepAwake();
-  const categories = [...new Set(allSongs().flatMap(cats))].sort();
+  const categories = [...new Set(shownSongs().flatMap(cats))].sort();
   const norm = (t) => t.toLowerCase().normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '').replace(/['’]/g, ' ');
   // Accordi e punteggiatura via: «terr[Sol]a, silenziosa» si trova
@@ -750,12 +788,12 @@ function renderList() {
     const all = new Set(body.split(' '));
     return words.length > 1 && words.every((w) => all.has(w)) ? .5 : 0;
   };
-  const results = allSongs().filter(inCat)
+  const results = shownSongs().filter(inCat)
     .map((song) => [score(song), song]).filter(([n]) => n > 0)
     .sort((a, b) => b[0] - a[0] || a[1].title.localeCompare(b[1].title))
     .map(([, song]) => song);
   mount(`
-    <button type="button" class="btn" id="go-home">🏠 Home</button><p class="muted">${allSongs().length} canti con accordi per chitarra.
+    <button type="button" class="btn" id="go-home">🏠 Home</button><p class="muted">${shownSongs().length} canti con accordi per chitarra.
       Ogni canto si traspone in qualsiasi tonalità e gli accordi si
       ricodificano su tutto il testo.</p>
     <div class="filters">
@@ -1323,7 +1361,7 @@ function render() {
 }
 
 document.querySelector('#credits').textContent =
-  'Libro dei Canti v1.23.0 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
+  'Libro dei Canti v1.24.0 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
   + 'Canti tradizionali e di pubblico dominio; armonizzazioni per chitarra.';
 // --- Banca dati Locale/Online ---
 // Il modo Online si salva solo dopo un collegamento riuscito: se il
@@ -1562,7 +1600,7 @@ document.querySelector('#link-ok').addEventListener('click', () => {
   if (dbFileId && id !== dbFileId && !confirm(
     'Sostituire il file collegato con quello del link?')) return;
   linkDialog.close();
-  if (!document.querySelector('#settings').open) document.querySelector('#settings').showModal();
+  if (!document.querySelector('#settings').open) { renderBooks(); document.querySelector('#settings').showModal(); }
   goOnline(id);
 });
 document.querySelector('#db-sync')?.addEventListener('click', syncOnline);

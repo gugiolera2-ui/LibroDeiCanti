@@ -268,3 +268,7 @@ dialog#settings { max-height: 92dvh; overflow-y: auto; }
   overflow: visible; flex: 0 0 auto; margin: 10px 0 0; padding: 0; }
 .song-tools #scroll-toggle, .song-tools #listen { min-width: 52px; text-align: center; }
 #rit-dialog [data-ok]:disabled { opacity: .4; }
+
+.book { display: flex; align-items: center; gap: 10px; padding: 9px 4px; }
+.book input { width: 22px; height: 22px; }
+.book span:first-of-type { flex: 1; }
