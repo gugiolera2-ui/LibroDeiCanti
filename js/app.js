@@ -1218,7 +1218,6 @@ function renderSong(song) {
     ${localStorage.getItem('canti_hint') ? '' :
       '<p class="hint" id="hint">Tocca ai bordi o scorri lateralmente per voltare pagina · pizzica per ingrandire · tocca un accordo per il diagramma · −/+ cambia tonalità di un semitono · 📋 scaletta · ⋯ testo, interlinea e altro</p>'}
     <div class="page-bar no-print">
-      <button type="button" class="btn btn-mini" id="back" aria-label="Home, indice dei canti">🏠</button>
       <button type="button" class="btn btn-mini" id="down" aria-label="Abbassa tonalità">−</button>
       <span class="key-mini">${esc(keyName(targetPc, minor, state.notation))}</span>
       <button type="button" class="btn btn-mini" id="up" aria-label="Alza tonalità">+</button>
@@ -1228,8 +1227,10 @@ function renderSong(song) {
       <button type="button" class="btn btn-mini${scaletta.includes(song.id) ? ' active' : ''}" id="scaletta-song" title="Scaletta della celebrazione">📋</button>
       ${nextInScaletta(song.id)
         ? '<button type="button" class="btn btn-mini" id="scaletta-next" title="Canto successivo in scaletta">⏭</button>' : ''}
+      <button type="button" class="btn btn-mini" id="fit-page" title="Adatta a una pagina" aria-label="Adatta a una pagina">⛶</button>
       <button type="button" class="btn btn-mini" id="more" title="Altri comandi" aria-label="Altri comandi"
               aria-expanded="${state.more === song.id}">⋯</button>
+      <button type="button" class="btn" id="back" title="Home" aria-label="Home, indice dei canti">🏠</button>
     </div>
     <div class="more-menu no-print" id="more-menu"${state.more === song.id ? '' : ' hidden'}>
       <div class="more-row"><span>Testo</span>
@@ -1239,7 +1240,6 @@ function renderSong(song) {
         <button type="button" class="btn" id="lh-minus" aria-label="Righe più vicine">−</button>
         <button type="button" class="btn" id="lh-plus" aria-label="Righe più distanti">+</button></div>
       <button type="button" class="btn${state.chordHl ? ' active' : ''}" id="chord-hl" aria-pressed="${state.chordHl}">🖍️ Evidenzia accordi</button>
-      <button type="button" class="btn" id="fit-page">⛶ Adatta a una pagina</button>
       <button type="button" class="btn" id="edit-song">✏️ Modifica canto</button>
     </div>`;
   const on = (id, fn) => view.querySelector(id).addEventListener('click', fn);
@@ -1547,7 +1547,7 @@ function render() {
 }
 
 document.querySelector('#credits').textContent =
-  'Libro dei Canti v1.27.0 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
+  'Libro dei Canti v1.28.0 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
   + 'Canti tradizionali e di pubblico dominio; armonizzazioni per chitarra.';
 // --- Banca dati Locale/Online ---
 // Il modo Online si salva solo dopo un collegamento riuscito: se il

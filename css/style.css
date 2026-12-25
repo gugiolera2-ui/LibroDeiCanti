@@ -153,8 +153,12 @@ body.song-open main { padding: 0; }
   .song-body.paged { height: auto; column-width: auto !important;
     transform: none !important; } .page-bar { display: none; } }
 .page-bar { gap: 4px; }
-.page-bar .btn-mini { padding: 5px 8px !important; }
-.page-track { min-width: 24px; }
+.page-bar .btn-mini { padding: 5px 7px !important; }
+.page-track { min-width: 0; }
+/* Home: a destra, più grande delle altre, facile da prendere al volo */
+body.song-open .page-bar #back { flex: 0 0 auto; margin-left: auto; min-width: 56px;
+  height: 42px; padding: 0 10px; font-size: 1.5rem; line-height: 1;
+  border: 2px solid var(--accent); }
 
 [data-theme="scuro"] {
   --bg: #000; --card: #0a0a0a; --border: #2a2a2a; --text: #f2f2f2;
@@ -332,3 +336,12 @@ body.chord-hl .song-body .chord:not(:empty) { background: var(--accent-soft);
   display: flex; justify-content: space-between; align-items: center; gap: 8px;
   padding: 10px 14px; background: var(--card); color: var(--text);
   border: 3px solid #b02020; border-radius: 12px; }
+/* Schermi stretti: la barra deve starci anche con ⏭ */
+@media (max-width: 359px) {
+  .page-bar { gap: 2px; }
+  .page-bar .btn-mini { padding: 5px 3px !important; }
+  .page-bar #page-label { display: none; }
+  .page-bar #down, .page-bar #up { min-width: 34px; width: 34px; }
+  .page-bar .key-mini { min-width: 24px; }
+  body.song-open .page-bar #back { min-width: 46px; padding: 0 6px; }
+}
