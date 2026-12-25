@@ -5,6 +5,8 @@ import {
 import { backupCounts, buildBackup, migrateAliases, parseBackup } from './backup.js';
 import { hash, inTempo, itDate, offerUndo, shareText, snapshot, TEMPI, undoLast,
   validScalette } from './extra.js';
+import { diagram } from './diagrammi.js';
+import { PARTS, liturgicalDay, nextCelebration, partsFor, rank } from './liturgia.js';
 import { fileIdFromLink, newEntry, pickFile, signIn, syncNow } from './drive.js';
 import { addedSongs, deriveEdits, deriveFavorites, mergeEntries,
   seedDescriptors } from './sync.js';
@@ -35,7 +37,14 @@ catch { scalette = []; }
 function saveScalette() {
   localStorage.setItem('canti_scalette', JSON.stringify(scalette));
 }
-const SCALETTA_KEYS = ['canti_scaletta', 'canti_scalette', 'canti_transpose'];
+const SCALETTA_KEYS = ['canti_scaletta', 'canti_scalette', 'canti_transpose', 'canti_parts'];
+// La parte della Messa scelta per un canto (se messo da «Suggerisci»).
+let partChoice = {};
+try { partChoice = JSON.parse(localStorage.getItem('canti_parts') ?? '{}') ?? {}; }
+catch { partChoice = {}; }
+function savePartChoice() {
+  localStorage.setItem('canti_parts', JSON.stringify(partChoice));
+}
 const RESTORE_KEYS = ['canti_imported', 'canti_edits', 'canti_favorites', 'canti_recent',
   'canti_font', 'canti_custom_colors', 'canti_theme', 'canti_notation', ...SCALETTA_KEYS];
 function saveScaletta() {
@@ -222,9 +231,7 @@ document.addEventListener('click', (e) => {
   if (addBtn) {
     e.stopPropagation();
     const id = addBtn.dataset.scalettaAdd;
-    scaletta = scaletta.includes(id)
-      ? scaletta.filter((x) => x !== id) : [...scaletta, id];
-    saveScaletta(); render(); return;
+    toggleInScaletta(id); render(); return;
   }
   const removeBtn = e.target.closest('[data-scaletta-remove]');
   if (removeBtn) {
@@ -235,7 +242,7 @@ document.addEventListener('click', (e) => {
   if (e.target.id === 'scaletta-clear') {
     if (confirm('Svuotare la scaletta della celebrazione?')) {
       snapshot('Svuota scaletta', SCALETTA_KEYS);
-      scaletta = []; saveScaletta(); renderHome(); offerUndo('Scaletta svuotata');
+      scaletta = []; partChoice = {}; savePartChoice(); saveScaletta(); renderHome(); offerUndo('Scaletta svuotata');
     }
     return;
   }
@@ -586,21 +593,16 @@ function renderHome() {
       ${recent.map((id) => songs.find((x) => x.id === id)).filter(Boolean).map(songRow).join('')}</details></section>` : ''}
     ${hiddenBooks().size ? `<p class="muted">📚 Libri filtrati: ${shown.length} canti su ${songs.length}, stelline comprese. Si cambia in ⚙️.</p>` : ''}
     <section class="area area-scaletta"><details class="fav-group"><summary>📋 Scaletta della celebrazione <span class="tag">${scaletta.length}</span></summary>
+    <p class="muted">${esc(dayLabel(massDay()))}</p>
+    <button type="button" class="btn" id="suggest-open">✨ Suggerisci i canti</button>
+    <div class="slots">${scalettaRows(songs, massDay())}</div>
     ${scaletta.length ? `
-      ${scaletta.map((id) => songs.find((x) => x.id === id)).filter(Boolean)
-        .map((song, i, list) => `<button type="button" class="song-row" data-song="${esc(song.id)}">
-          <span><span class="muted">${esc(massParts(list)[i])}</span><br>
-          <b>${esc(song.title)}</b></span>
-          <span class="fav" data-scaletta-move="${esc(song.id)}" data-dir="-1" title="Sposta su">↑</span>
-          <span class="fav" data-scaletta-move="${esc(song.id)}" data-dir="1" title="Sposta giù">↓</span>
-          <span class="fav" data-scaletta-remove="${esc(song.id)}" title="Togli dalla scaletta">✕</span>
-          </button>`).join('')}
       <div class="controls">
       <button type="button" class="btn" id="scaletta-share">📤 Condividi</button>
       <button type="button" class="btn" id="scaletta-link">🔗 Con link</button>
       <button type="button" class="btn" id="scaletta-save">💾 Salva</button>
       <button type="button" class="btn" id="scaletta-clear">Svuota scaletta</button></div>`
-      : '<p class="muted">Vuota: apri un canto e tocca 📋, o tocca 📋 in un elenco.</p>'}
+      : ''}
     ${scalette.length ? `<details class="fav-group"><summary>🗂️ Scalette salvate <span class="tag">${scalette.length}</span></summary>
       ${scalette.map((s, i) => `<div class="saved-row"><span><b>${esc(itDate(s.date))}${s.name ? ` · ${esc(s.name)}` : ''}</b><br>
         <span class="muted">${s.ids.length} canti</span></span>
@@ -639,11 +641,124 @@ function massParts(songs) {
   let last = -1;
   return songs.map((song) => {
     const list = cats(song);
-    const part = list.find((c) => LITURGICAL_ORDER.indexOf(c) >= last) ?? list[0];
+    const part = partChoice[song.id]
+      ?? list.find((c) => LITURGICAL_ORDER.indexOf(c) >= last) ?? list[0];
     last = Math.max(last, LITURGICAL_ORDER.indexOf(part));
     return part ?? 'Canto';
   });
 }
+// Aggiunge o toglie: il canto va al suo posto nell'ordine della Messa.
+function toggleInScaletta(id, part) {
+  if (scaletta.includes(id)) {
+    scaletta = scaletta.filter((x) => x !== id);
+    delete partChoice[id];
+  } else {
+    const songs = allSongs();
+    const list = scaletta.map((x) => songs.find((s) => s.id === x)).filter(Boolean);
+    const parts = massParts(list);
+    const song = songs.find((s) => s.id === id);
+    const own = part ?? (song ? cats(song).find((c) => PARTS.includes(c)) : null);
+    if (part) partChoice[id] = part;
+    const at = own ? parts.findIndex((p) => PARTS.indexOf(p) > PARTS.indexOf(own)) : -1;
+    scaletta = [...scaletta];
+    scaletta.splice(at === -1 ? scaletta.length : scaletta.indexOf(list[at].id), 0, id);
+  }
+  savePartChoice(); saveScaletta();
+}
+// Righe della scaletta: i canti scelti e, al loro posto, le parti vuote.
+function scalettaRows(songs, day) {
+  const list = scaletta.map((id) => songs.find((x) => x.id === id)).filter(Boolean);
+  const parts = massParts(list);
+  const empty = partsFor(day).filter((p) => !parts.includes(p.part));
+  const free = (p) => `<button type="button" class="slot-empty" data-suggest="${esc(p.part)}">
+    <span>${esc(p.label)}</span><span>＋</span></button>`;
+  const rows = [];
+  list.forEach((song, i) => {
+    const at = PARTS.indexOf(parts[i]);
+    while (empty.length && at !== -1 && PARTS.indexOf(empty[0].part) < at) rows.push(free(empty.shift()));
+    rows.push(`<button type="button" class="song-row" data-song="${esc(song.id)}">
+          <span><span class="muted">${esc(parts[i])}</span><br>
+          <b>${esc(song.title)}</b></span>
+          <span class="fav" data-scaletta-move="${esc(song.id)}" data-dir="-1" title="Sposta su">↑</span>
+          <span class="fav" data-scaletta-move="${esc(song.id)}" data-dir="1" title="Sposta giù">↓</span>
+          <span class="fav" data-scaletta-remove="${esc(song.id)}" title="Togli dalla scaletta">✕</span>
+          </button>`);
+  });
+  return [...rows, ...empty.map(free)].join('');
+}
+
+// ---- ✨ Canti suggeriti per la domenica ----
+let massDate = null;
+const todayIso = () => {
+  const d = new Date();
+  d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+  return d.toISOString().slice(0, 10);
+};
+const massDay = () => liturgicalDay(massDate ?? nextCelebration(todayIso()));
+const dayLabel = (day) => `${itDate(day.iso)} · ${day.name} · anno ${day.cycle}`;
+const suggestDialog = document.querySelector('#suggest-dialog');
+const shownMore = new Set();
+function renderSuggestions() {
+  const day = massDay();
+  document.querySelector('#suggest-date').value = day.iso;
+  document.querySelector('#suggest-day').textContent = `${day.name} · anno ${day.cycle}`;
+  document.querySelector('#suggest-link').href = 'https://www.chiesacattolica.it/liturgia-del-giorno/?data-liturgia='
+    + day.iso.replaceAll('-', '');
+  // Cosa si è cantato nelle quattro settimane prima, dalle scalette salvate.
+  const lastUsed = new Map();
+  const from = Date.parse(day.iso) - 28 * 864e5;
+  for (const s of [...scalette].sort((a, b) => a.date.localeCompare(b.date))) {
+    if (s.date < day.iso && Date.parse(s.date) >= from) {
+      for (const id of s.ids) lastUsed.set(id, itDate(s.date));
+    }
+  }
+  const songs = shownSongs();
+  const options = { day, readings: document.querySelector('#suggest-readings').value,
+    favorites, lastUsed, cats, tempoOf: (song) => TEMPI.find((t) => inTempo(song, t)) };
+  const all = allSongs();
+  const chosen = scaletta.map((id) => all.find((x) => x.id === id)).filter(Boolean);
+  const parts = massParts(chosen);
+  document.querySelector('#suggest-list').innerHTML = partsFor(day).map(({ part, label }) => {
+    const found = rank(songs, { ...options, part });
+    const max = shownMore.has(part) ? 12 : 3;
+    const picked = chosen.filter((s, i) => parts[i] === part);
+    return `<h4 class="letter" data-part="${esc(part)}">${esc(label)}${picked.length
+      ? ` <span class="muted">✓ ${esc(picked.map((s) => s.title).join(', '))}</span>` : ''}</h4>
+      ${found.slice(0, max).map(({ song, why }) => `<div class="saved-row">
+        <details><summary><b>${esc(song.title)}</b><br><span class="muted">${esc(why || song.author)}</span></summary>
+        <p class="preview">${esc(song.body.replace(/\[[^\]]*\]/g, '').slice(0, 280))}…</p></details>
+        <button type="button" class="btn${scaletta.includes(song.id) ? ' active' : ''}" data-pick="${esc(song.id)}"
+          data-for="${esc(part)}" aria-label="${scaletta.includes(song.id) ? 'Togli' : 'Aggiungi'}">${scaletta.includes(song.id) ? '✓' : '＋'}</button></div>`).join('')
+        || '<p class="muted">Nessun canto adatto nei libri scelti.</p>'}
+      ${found.length > max && !shownMore.has(part)
+        ? `<button type="button" class="btn btn-mini" data-more="${esc(part)}">Altri</button>` : ''}`;
+  }).join('');
+}
+function openSuggestions(part) {
+  shownMore.clear();
+  renderSuggestions();
+  suggestDialog.showModal();
+  const target = part && suggestDialog.querySelector(`[data-part="${part}"]`);
+  if (target) target.scrollIntoView({ block: 'start' });
+  else suggestDialog.scrollTop = 0;
+}
+suggestDialog.addEventListener('click', (e) => {
+  const pick = e.target.closest('[data-pick]');
+  const more = e.target.closest('[data-more]');
+  if (!pick && !more) return;
+  if (pick) toggleInScaletta(pick.dataset.pick, pick.dataset.for);
+  else shownMore.add(more.dataset.more);
+  const top = suggestDialog.scrollTop;
+  renderSuggestions();
+  suggestDialog.scrollTop = top;
+});
+document.querySelector('#suggest-date').addEventListener('change', (e) => {
+  massDate = e.target.value || null; shownMore.clear(); renderSuggestions();
+});
+document.querySelector('#suggest-readings').addEventListener('input', () => renderSuggestions());
+document.querySelector('#suggest-close').addEventListener('click', () => suggestDialog.close());
+suggestDialog.addEventListener('close', () => { if (!state.songId) render(); });
+
 function scalettaText(withLink) {
   const songs = allSongs();
   const list = scaletta.map((id) => songs.find((x) => x.id === id)).filter(Boolean);
@@ -700,6 +815,7 @@ function openSharedScaletta() {
     + (scaletta.length ? ' Sostituisce quella attuale.' : ''))) return;
   snapshot('Apri scaletta ricevuta', SCALETTA_KEYS);
   scaletta = [...new Set(found.map(([id]) => id))];
+  partChoice = {}; savePartChoice();
   for (const [id, n] of found) {
     if (n) transposeMemory[id] = ((n % 12) + 12) % 12 > 6 ? (((n % 12) + 12) % 12) - 12 : ((n % 12) + 12) % 12;
     else delete transposeMemory[id];
@@ -712,12 +828,13 @@ function openSharedScaletta() {
 }
 window.addEventListener('hashchange', openSharedScaletta);
 function wireScalette() {
+  view.querySelector('#suggest-open')?.addEventListener('click', () => openSuggestions());
+  view.querySelectorAll('[data-suggest]').forEach((b) =>
+    b.addEventListener('click', () => openSuggestions(b.dataset.suggest)));
   view.querySelector('#scaletta-share')?.addEventListener('click', () => shareText(scalettaText(false)));
   view.querySelector('#scaletta-link')?.addEventListener('click', () => shareText(scalettaText(true)));
   view.querySelector('#scaletta-save')?.addEventListener('click', () => {
-    const d = new Date();
-    d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
-    document.querySelector('#save-date').value = d.toISOString().slice(0, 10);
+    document.querySelector('#save-date').value = massDay().iso;
     document.querySelector('#save-name').value = '';
     document.querySelector('#save-dialog').showModal();
   });
@@ -726,6 +843,7 @@ function wireScalette() {
     if (scaletta.length && !confirm('Sostituire la scaletta attuale con quella salvata?')) return;
     snapshot('Apri scaletta salvata', SCALETTA_KEYS);
     scaletta = [...saved.ids];
+    partChoice = { ...saved.parts }; savePartChoice(); massDate = saved.date;
     for (const id of saved.ids) {
       if (saved.transpose?.[id]) transposeMemory[id] = saved.transpose[id];
       else delete transposeMemory[id];
@@ -752,7 +870,9 @@ document.querySelector('#save-ok').addEventListener('click', () => {
   }
   const transpose = Object.fromEntries(scaletta.filter((id) => transposeMemory[id])
     .map((id) => [id, transposeMemory[id]]));
-  scalette = [...scalette, { date, name, ids: [...scaletta], transpose }]
+  const parts = Object.fromEntries(scaletta.filter((id) => partChoice[id])
+    .map((id) => [id, partChoice[id]]));
+  scalette = [...scalette, { date, name, ids: [...scaletta], transpose, parts }]
     .sort((a, b) => b.date.localeCompare(a.date));
   saveScalette();
   document.querySelector('#save-dialog').close();
@@ -1005,6 +1125,24 @@ function openRitDialog(song) {
   dialog.showModal();
 }
 
+// 🎸 Tocco su un accordo: il diagramma. Le zone ai bordi per voltare
+// pagina stanno sopra al testo, perciò si guarda cosa c'è sotto il dito.
+const chordDialog = document.querySelector('#chord-dialog');
+view.addEventListener('click', (e) => {
+  if (!state.songId || !e.target.closest('#pager')) return;
+  const chord = document.elementsFromPoint(e.clientX, e.clientY)
+    .map((el) => el.closest('.chord')).find(Boolean);
+  const name = chord?.textContent.trim().replace(/^[([]+|[.,;:\])]+$/g, '').split(/\s+/)[0];
+  const found = name && diagram(name);
+  if (!found) return;
+  e.stopPropagation();
+  chordDialog.querySelector('h3').textContent = name;
+  chordDialog.querySelector('.diagram').innerHTML = found.svg;
+  chordDialog.querySelector('p').textContent = found.note;
+  chordDialog.showModal();
+}, true);
+chordDialog.addEventListener('click', () => chordDialog.close());
+
 function renderSong(song) {
   document.body.classList.add('song-open');
   keepAwake();
@@ -1056,7 +1194,7 @@ function renderSong(song) {
               aria-label="Pagina successiva"></button>
     </div>
     ${localStorage.getItem('canti_hint') ? '' :
-      '<p class="hint" id="hint">Tocca ai bordi o scorri lateralmente per voltare pagina · pizzica per ingrandire · −/+ cambia tonalità di un semitono · 📋 scaletta · ⛶ adatta a una pagina</p>'}
+      '<p class="hint" id="hint">Tocca ai bordi o scorri lateralmente per voltare pagina · pizzica per ingrandire · tocca un accordo per il diagramma · −/+ cambia tonalità di un semitono · 📋 scaletta · ⛶ adatta a una pagina</p>'}
     <div class="page-bar no-print">
       <button type="button" class="btn btn-mini" id="back" aria-label="Home, indice dei canti">🏠</button>
       <button type="button" class="btn btn-mini" id="down" aria-label="Abbassa tonalità">−</button>
@@ -1091,9 +1229,7 @@ function renderSong(song) {
   on('#font-plus', () => { state.fontScale = Math.min(2.2, state.fontScale + .1);
     localStorage.setItem('canti_font', state.fontScale); render(); });
   on('#scaletta-song', () => {
-    if (scaletta.includes(song.id)) scaletta = scaletta.filter((x) => x !== song.id);
-    else scaletta.push(song.id);
-    saveScaletta(); render();
+    toggleInScaletta(song.id); render();
   });
   view.querySelector('#scaletta-next')?.addEventListener('click', () => {
     const next = nextInScaletta(song.id);
@@ -1361,7 +1497,7 @@ function render() {
 }
 
 document.querySelector('#credits').textContent =
-  'Libro dei Canti v1.24.0 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
+  'Libro dei Canti v1.25.0 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
   + 'Canti tradizionali e di pubblico dominio; armonizzazioni per chitarra.';
 // --- Banca dati Locale/Online ---
 // Il modo Online si salva solo dopo un collegamento riuscito: se il

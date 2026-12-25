@@ -88,6 +88,23 @@
     <button type="button" class="btn" id="save-cancel">Chiudi</button>
   </div>
 </dialog>
+<dialog id="suggest-dialog">
+  <h3>✨ Canti per la Messa</h3>
+  <label>Data <input id="suggest-date" type="date"></label>
+  <p><b id="suggest-day"></b></p>
+  <details><summary>📖 Cerca anche nelle letture</summary>
+    <p class="muted">Apri le <a id="suggest-link" target="_blank" rel="noopener">letture del giorno (CEI)</a>,
+      copia il Vangelo e incollalo qui: salgono i canti che ne riprendono le parole.</p>
+    <textarea id="suggest-readings" rows="4" aria-label="Letture"></textarea>
+  </details>
+  <div id="suggest-list"></div>
+  <div class="suggest-foot"><button type="button" class="btn" id="suggest-close">Chiudi</button></div>
+</dialog>
+<dialog id="chord-dialog">
+  <h3></h3>
+  <div class="diagram"></div>
+  <p class="muted"></p>
+</dialog>
 <dialog id="edit-dialog">
   <h3>✏️ Modifica canto</h3>
   <p class="muted">Gli accordi vanno tra parentesi quadre, agganciati alla

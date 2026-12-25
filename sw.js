@@ -1,8 +1,8 @@
 // Service worker Libro dei Canti: precache completo, offline vero.
-const APP_VERSION = '1.24.0';
+const APP_VERSION = '1.25.0';
 const CACHE_NAME = `libro-canti-${APP_VERSION}`;
 const ASSETS = ['./', './index.html', './css/style.css', './js/app.js',
-  './js/chords.js', './js/backup.js', './js/sync.js', './js/drive.js', './js/songs.js', './js/extra.js', './manifest.json', './icons/icon.svg'];
+  './js/chords.js', './js/backup.js', './js/sync.js', './js/drive.js', './js/songs.js', './js/extra.js', './js/liturgia.js', './js/diagrammi.js', './manifest.json', './icons/icon.svg'];
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE_NAME);
