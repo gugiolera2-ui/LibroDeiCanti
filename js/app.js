@@ -46,7 +46,7 @@ function savePartChoice() {
   localStorage.setItem('canti_parts', JSON.stringify(partChoice));
 }
 const RESTORE_KEYS = ['canti_imported', 'canti_edits', 'canti_favorites', 'canti_recent',
-  'canti_font', 'canti_custom_colors', 'canti_theme', 'canti_notation', ...SCALETTA_KEYS];
+  'canti_font', 'canti_leading', 'canti_chord_hl', 'canti_custom_colors', 'canti_theme', 'canti_notation', ...SCALETTA_KEYS];
 function saveScaletta() {
   localStorage.setItem('canti_scaletta', JSON.stringify(scaletta));
 }
@@ -74,6 +74,8 @@ const state = {
   query: '', category: 'all', tempo: 'all',
   hideChords: localStorage.getItem('canti_nochords') === '1', view: 'home', songId: null, returnTo: null, transpose: 0, fontScale: Number(localStorage.getItem('canti_font') ?? 1) || 1,
   theme: localStorage.getItem('canti_theme') ?? 'pergamena', page: 0,
+  leading: Number(localStorage.getItem('canti_leading') ?? 1.5) || 1.5,
+  chordHl: localStorage.getItem('canti_chord_hl') === '1', more: null,
 };
 
 const esc = (v) => String(v ?? '')
@@ -593,7 +595,7 @@ function renderHome() {
       ${recent.map((id) => songs.find((x) => x.id === id)).filter(Boolean).map(songRow).join('')}</details></section>` : ''}
     ${hiddenBooks().size ? `<p class="muted">📚 Libri filtrati: ${shown.length} canti su ${songs.length}, stelline comprese. Si cambia in ⚙️.</p>` : ''}
     <section class="area area-scaletta"><details class="fav-group"><summary>📋 Scaletta della celebrazione <span class="tag">${scaletta.length}</span></summary>
-    <p class="muted">${esc(dayLabel(massDay()))}</p>
+    ${dayBanner(massDay())}
     <button type="button" class="btn" id="suggest-open">✨ Suggerisci i canti</button>
     <div class="slots">${scalettaRows(songs, massDay())}</div>
     ${scaletta.length ? `
@@ -696,12 +698,16 @@ const todayIso = () => {
 };
 const massDay = () => liturgicalDay(massDate ?? nextCelebration(todayIso()));
 const dayLabel = (day) => `${itDate(day.iso)} · ${day.name} · anno ${day.cycle}`;
+const dayBanner = (day) => `<p class="day-banner lit-${day.color}">${esc(dayLabel(day))}
+  <span class="muted">· colore ${day.color}</span></p>`;
 const suggestDialog = document.querySelector('#suggest-dialog');
 const shownMore = new Set();
 function renderSuggestions() {
   const day = massDay();
   document.querySelector('#suggest-date').value = day.iso;
-  document.querySelector('#suggest-day').textContent = `${day.name} · anno ${day.cycle}`;
+  const banner = document.querySelector('#suggest-day');
+  banner.textContent = `${day.name} · anno ${day.cycle} · colore ${day.color}`;
+  banner.className = `day-banner lit-${day.color}`;
   document.querySelector('#suggest-link').href = 'https://www.chiesacattolica.it/liturgia-del-giorno/?data-liturgia='
     + day.iso.replaceAll('-', '');
   // Cosa si è cantato nelle quattro settimane prima, dalle scalette salvate.
@@ -1012,6 +1018,17 @@ function allRits() {
   try { return JSON.parse(localStorage.getItem('canti_rit') ?? '{}'); }
   catch { return {}; }
 }
+// Righe del ritornello scritto nel testo: da «Rit.» alla riga vuota o
+// alla strofa successiva.
+function markRefrain(lines, rows) {
+  let inside = false;
+  return rows.map((html, i) => {
+    const text = lines[i].replace(/\[[^\]]*\]/g, '').trim();
+    if (/^[([]?\s*(rit\.|rit:|ritornello|rit$)/i.test(text)) inside = true;
+    else if (!lines[i].trim() || /^(\d+\s*[.)°^]|strofa|bridge|finale?\b)/i.test(text)) inside = false;
+    return inside ? `<div class="rit-line">${html}</div>` : html;
+  });
+}
 function ritFor(song) {
   const rit = allRits()[song.id];
   return rit && rit.check === hash(song.body) ? rit : null;
@@ -1158,13 +1175,13 @@ function renderSong(song) {
     return renderLine(line, state.transpose, targetPc, minor);
   };
   const lines = song.body.split('\n');
-  const rows = lines.map(renderRow);
+  const rows = markRefrain(lines, lines.map(renderRow));
   // 🔁 Il ritornello scritto una volta sola si ripete dove si canta.
   const rit = ritFor(song);
   const body = rows.map((html, i) => {
     let again = '';
     if (rit) {
-      const copy = rows.slice(rit.from, rit.to + 1).join('');
+      const copy = rows.slice(rit.from, rit.to + 1).join('').replaceAll('class="rit-line"', '');
       again = `<div class="rit-again"><p class="section-label">🔁 Ritornello</p>${copy}</div>`
         .repeat(rit.after[i] ?? 0);
     }
@@ -1181,7 +1198,7 @@ function renderSong(song) {
          href="https://www.youtube.com/results?search_query=${esc(encodeURIComponent(`${song.title} canto`))}" aria-label="Ascolta" title="Ascolta">🎧</a>
     </div>
     <div class="pager" id="pager">
-      <div class="song-body paged" id="song-body" style="--fs:${state.fontScale}">
+      <div class="song-body paged" id="song-body" style="--fs:${state.fontScale};--lh:${state.leading}">
         <h2 class="song-title">${esc(song.title)}</h2>
         <p class="muted song-meta">${esc(song.category)} · tonalità
           ${esc(keyName(targetPc, minor, state.notation))}${capo
@@ -1194,7 +1211,7 @@ function renderSong(song) {
               aria-label="Pagina successiva"></button>
     </div>
     ${localStorage.getItem('canti_hint') ? '' :
-      '<p class="hint" id="hint">Tocca ai bordi o scorri lateralmente per voltare pagina · pizzica per ingrandire · tocca un accordo per il diagramma · −/+ cambia tonalità di un semitono · 📋 scaletta · ⛶ adatta a una pagina</p>'}
+      '<p class="hint" id="hint">Tocca ai bordi o scorri lateralmente per voltare pagina · pizzica per ingrandire · tocca un accordo per il diagramma · −/+ cambia tonalità di un semitono · 📋 scaletta · ⋯ testo, interlinea e altro</p>'}
     <div class="page-bar no-print">
       <button type="button" class="btn btn-mini" id="back" aria-label="Home, indice dei canti">🏠</button>
       <button type="button" class="btn btn-mini" id="down" aria-label="Abbassa tonalità">−</button>
@@ -1203,15 +1220,42 @@ function renderSong(song) {
       <span id="page-label">1</span>
       <div class="page-track"><div id="page-fill"></div></div>
       <button type="button" class="btn btn-mini" id="fav-song" title="Preferito">${favorites.has(song.id) ? '⭐' : '☆'}</button>
-      <button type="button" class="btn btn-mini" id="edit-song" title="Modifica canto">✏️</button>
       <button type="button" class="btn btn-mini${scaletta.includes(song.id) ? ' active' : ''}" id="scaletta-song" title="Scaletta della celebrazione">📋</button>
       ${nextInScaletta(song.id)
         ? '<button type="button" class="btn btn-mini" id="scaletta-next" title="Canto successivo in scaletta">⏭</button>' : ''}
-      <button type="button" class="btn btn-mini" id="font-minus" title="Testo più piccolo">A−</button>
-      <button type="button" class="btn btn-mini" id="font-plus" title="Testo più grande">A+</button>
-      <button type="button" class="btn btn-mini" id="fit-page" title="Adatta a una pagina" aria-label="Adatta a una pagina">⛶</button>
+      <button type="button" class="btn btn-mini" id="more" title="Altri comandi" aria-label="Altri comandi"
+              aria-expanded="${state.more === song.id}">⋯</button>
+    </div>
+    <div class="more-menu no-print" id="more-menu"${state.more === song.id ? '' : ' hidden'}>
+      <div class="more-row"><span>Testo</span>
+        <button type="button" class="btn" id="font-minus" title="Testo più piccolo">A−</button>
+        <button type="button" class="btn" id="font-plus" title="Testo più grande">A+</button></div>
+      <div class="more-row"><span>Interlinea</span>
+        <button type="button" class="btn" id="lh-minus" aria-label="Righe più vicine">−</button>
+        <button type="button" class="btn" id="lh-plus" aria-label="Righe più distanti">+</button></div>
+      <button type="button" class="btn${state.chordHl ? ' active' : ''}" id="chord-hl" aria-pressed="${state.chordHl}">🖍️ Evidenzia accordi</button>
+      <button type="button" class="btn" id="fit-page">⛶ Adatta a una pagina</button>
+      <button type="button" class="btn" id="edit-song">✏️ Modifica canto</button>
     </div>`;
   const on = (id, fn) => view.querySelector(id).addEventListener('click', fn);
+  const menu = view.querySelector('#more-menu');
+  const showMenu = (open) => {
+    state.more = open ? song.id : null;
+    menu.hidden = !open;
+    view.querySelector('#more').setAttribute('aria-expanded', open);
+  };
+  on('#more', () => showMenu(menu.hidden));
+  view.querySelector('#pager').addEventListener('pointerdown', () => showMenu(false));
+  const spacing = (delta) => {
+    state.leading = Math.round(Math.min(2.2, Math.max(1.2, state.leading + delta)) * 10) / 10;
+    localStorage.setItem('canti_leading', state.leading); state.page = 0; render();
+  };
+  on('#lh-minus', () => spacing(-.1));
+  on('#lh-plus', () => spacing(.1));
+  on('#chord-hl', () => {
+    state.chordHl = !state.chordHl;
+    localStorage.setItem('canti_chord_hl', state.chordHl ? '1' : '0'); render();
+  });
   on('#back', () => {
     if (history.state?.screen === 'song') history.back(); else leaveSong();
   });
@@ -1484,6 +1528,7 @@ function render() {
   if (scroller) { cancelAnimationFrame(scroller.frame); scroller = null; }
   document.querySelector('#scroll-bar')?.remove();
   document.body.classList.toggle('no-chords', state.hideChords);
+  document.body.classList.toggle('chord-hl', state.chordHl);
   const song = allSongs().find((s) => s.id === state.songId);
   const open = openGroups();
   const active = document.activeElement;
@@ -1497,7 +1542,7 @@ function render() {
 }
 
 document.querySelector('#credits').textContent =
-  'Libro dei Canti v1.25.0 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
+  'Libro dei Canti v1.26.0 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
   + 'Canti tradizionali e di pubblico dominio; armonizzazioni per chitarra.';
 // --- Banca dati Locale/Online ---
 // Il modo Online si salva solo dopo un collegamento riuscito: se il

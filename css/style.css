@@ -302,3 +302,28 @@ dialog#settings { max-height: 92dvh; overflow-y: auto; }
 #chord-dialog svg circle.dot { fill: var(--text); }
 #chord-dialog svg text { fill: var(--text); text-anchor: middle; font-size: 15px; }
 .song-body .chord { cursor: pointer; }
+
+/* Comandi secondari del canto */
+.page-bar .btn-mini, .page-bar .key-mini, #page-label { flex-shrink: 0; }
+.page-track { min-width: 0; }
+.more-menu { position: fixed; right: 8px; bottom: 60px; z-index: 8; display: flex;
+  flex-direction: column; gap: 8px; background: var(--card); border: 1px solid var(--border);
+  border-radius: 12px; padding: 10px; box-shadow: 0 6px 24px rgba(0,0,0,.35); }
+.more-menu[hidden] { display: none; }
+.more-row { display: flex; align-items: center; gap: 8px; }
+.more-row > span { flex: 1; min-width: 86px; }
+.more-row .btn { min-width: 52px; }
+/* Ritornello riconoscibile */
+.rit-line, .rit-again { border-left: 3px solid var(--accent); padding-left: 10px; }
+.rit-line > * { margin-top: 0; margin-bottom: 0; padding-bottom: .35em; }
+.rit-line { break-inside: avoid; }
+/* Interlinea e accordi evidenziati */
+.song-body.paged { line-height: var(--lh, 1.5); }
+body.chord-hl .song-body .chord:not(:empty) { background: var(--accent-soft);
+  background: color-mix(in srgb, var(--chord, var(--accent)) 18%, transparent);
+  border-radius: 4px; padding: 0 3px; margin-right: 3px; width: fit-content; }
+/* Colore liturgico del giorno */
+.day-banner { border-left: 6px solid var(--lit); border-radius: 6px; padding: 6px 10px;
+  margin: 8px 0; background: color-mix(in srgb, var(--lit) 14%, transparent); }
+.lit-verde { --lit: #3f8f46; } .lit-viola { --lit: #7a4bb0; } .lit-rosso { --lit: #c0302b; }
+.lit-rosa { --lit: #d9799c; } .lit-bianco { --lit: #d4af37; }

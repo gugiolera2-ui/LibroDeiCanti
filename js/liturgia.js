@@ -65,6 +65,13 @@ export function liturgicalDay(iso) {
   else if (same(date, plus(pa, 56))) name = 'Santissima Trinità';
   else if (same(date, plus(pa, 63))) name = 'Corpus Domini';
   else if (same(date, king)) name = 'Cristo Re';
+  else if (on(2, 2)) name = 'Presentazione del Signore';
+  else if (on(6, 24)) name = 'Natività di san Giovanni Battista';
+  else if (on(6, 29)) name = 'Santi Pietro e Paolo';
+  else if (on(8, 6)) name = 'Trasfigurazione del Signore';
+  else if (on(9, 14)) name = 'Esaltazione della santa Croce';
+  else if (on(11, 2)) name = 'Commemorazione dei defunti';
+  else if (on(11, 9)) name = 'Dedicazione della Basilica Lateranense';
   else if (sunday) {
     if (season === 'Avvento') name = `${week(adv)}ª domenica di Avvento`;
     else if (season === 'Quaresima') name = `${week(plus(ash, 4))}ª domenica di Quaresima`;
@@ -75,7 +82,14 @@ export function liturgicalDay(iso) {
       name = `${n}ª domenica del Tempo Ordinario`;
     }
   } else name = season === 'Ordinario' ? 'Tempo Ordinario' : `Tempo di ${season}`;
-  return { iso, cycle, season, name, marian,
+  // Colore dei paramenti.
+  let color = { Avvento: 'viola', Quaresima: 'viola', Natale: 'bianco',
+    Pasqua: 'bianco', Ordinario: 'verde' }[season];
+  if (/Palme|Pentecoste|Pietro e Paolo|santa Croce/.test(name)) color = 'rosso';
+  else if (/defunti|Ceneri/.test(name)) color = 'viola';
+  else if (/^3ª domenica di Avvento|^4ª domenica di Quaresima/.test(name)) color = 'rosa';
+  else if (marian || /Trinità|Corpus|Cristo Re|Tutti i Santi|Presentazione|Battista|Trasfigurazione|Lateranense/.test(name)) color = 'bianco';
+  return { iso, cycle, season, name, marian, color,
     feast: feast || on(3, 19) || on(3, 25), sunday };
 }
 
