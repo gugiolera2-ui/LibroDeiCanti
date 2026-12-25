@@ -3,7 +3,7 @@ import { SONGS } from './songs.js';
 import {
   capoSuggestion, isMinorKey, keyName, keyPc, transposeChord, parseChord, transposeFreeChordLine, unwrapBracketAnnotations } from './chords.js';
 import { backupCounts, buildBackup, migrateAliases, parseBackup } from './backup.js';
-import { hash, inTempo, itDate, offerUndo, shareText, snapshot, TEMPI, undoLast,
+import { almost, hash, inTempo, watchStorage, itDate, offerUndo, shareText, snapshot, TEMPI, undoLast,
   validScalette } from './extra.js';
 import { diagram } from './diagrammi.js';
 import { PARTS, liturgicalDay, nextCelebration, partsFor, rank } from './liturgia.js';
@@ -11,6 +11,7 @@ import { fileIdFromLink, newEntry, pickFile, signIn, syncNow } from './drive.js'
 import { addedSongs, deriveEdits, deriveFavorites, mergeEntries,
   seedDescriptors } from './sync.js';
 
+watchStorage();
 const view = document.querySelector('#view');
 // Canti importati da pacchetti privati: vivono solo su questo telefono.
 let importedSongs = [];
@@ -912,7 +913,11 @@ function renderList() {
     // Ricordo impreciso: tutte le parole, anche non di fila.
     const words = query.split(' ').filter((w) => w.length > 2);
     const all = new Set(body.split(' '));
-    return words.length > 1 && words.every((w) => all.has(w)) ? .5 : 0;
+    if (words.length > 1 && words.every((w) => all.has(w))) return .5;
+    // Refusi: «aleluia», «eucarestia». Sempre in coda ai risultati esatti.
+    if (query.length < 4) return 0;
+    if (almost(query, new Set(title.split(' ')))) return .4;
+    return almost(query, all) ? .3 : 0;
   };
   const results = shownSongs().filter(inCat)
     .map((song) => [score(song), song]).filter(([n]) => n > 0)
@@ -1542,7 +1547,7 @@ function render() {
 }
 
 document.querySelector('#credits').textContent =
-  'Libro dei Canti v1.26.0 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
+  'Libro dei Canti v1.27.0 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
   + 'Canti tradizionali e di pubblico dominio; armonizzazioni per chitarra.';
 // --- Banca dati Locale/Online ---
 // Il modo Online si salva solo dopo un collegamento riuscito: se il

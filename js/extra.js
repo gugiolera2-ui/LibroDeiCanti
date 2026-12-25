@@ -72,3 +72,61 @@ export function offerUndo(label) {
   document.body.append(bar);
   setTimeout(() => bar.remove(), 10000);
 }
+
+// Ricerca che perdona i refusi: una lettera sbagliata, mancante, in più o
+// scambiata con la vicina (due dalle 8 lettere). Le parole corte, esatte.
+function distance(a, b) {
+  let before = [];
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i += 1) {
+    const row = [i];
+    for (let j = 1; j <= b.length; j += 1) {
+      row[j] = Math.min(prev[j] + 1, row[j - 1] + 1,
+        prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+        row[j] = Math.min(row[j], before[j - 2] + 1);
+      }
+    }
+    before = prev;
+    prev = row;
+  }
+  return prev[b.length];
+}
+
+/** Vero se ogni parola cercata compare, anche con un refuso, fra quelle del testo. */
+export function almost(query, words) {
+  return query.split(' ').filter(Boolean).every((word) => {
+    if (words.has(word)) return true;
+    const allowed = word.length >= 8 ? 2 : word.length >= 4 ? 1 : 0;
+    for (const other of words) {
+      // Le parole a metà (mentre si scrive) valgono come inizio.
+      if (other.startsWith(word)) return true;
+      if (allowed && Math.abs(other.length - word.length) <= allowed
+        && distance(word, other) <= allowed) return true;
+    }
+    return false;
+  });
+}
+
+// Se il telefono non riesce a salvare, lo si dice: prima taceva.
+export function watchStorage() {
+  const save = Storage.prototype.setItem;
+  Storage.prototype.setItem = function setItem(key, value) {
+    try { save.call(this, key, value); }
+    catch (error) { showStorageWarning(); throw error; }
+  };
+}
+function showStorageWarning() {
+  if (document.querySelector('#storage-warning')) return;
+  const bar = document.createElement('div');
+  bar.id = 'storage-warning';
+  bar.setAttribute('role', 'alert');
+  const text = document.createElement('span');
+  text.textContent = '⚠️ Salvataggio non riuscito: memoria del telefono piena o bloccata. '
+    + 'L’ultima modifica potrebbe perdersi: fai un backup da ⚙️.';
+  const close = document.createElement('button');
+  close.type = 'button'; close.className = 'btn'; close.textContent = 'Ho capito';
+  close.onclick = () => bar.remove();
+  bar.append(text, close);
+  (document.querySelector('dialog[open]') ?? document.body).append(bar);
+}

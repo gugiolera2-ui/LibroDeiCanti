@@ -327,3 +327,8 @@ body.chord-hl .song-body .chord:not(:empty) { background: var(--accent-soft);
   margin: 8px 0; background: color-mix(in srgb, var(--lit) 14%, transparent); }
 .lit-verde { --lit: #3f8f46; } .lit-viola { --lit: #7a4bb0; } .lit-rosso { --lit: #c0302b; }
 .lit-rosa { --lit: #d9799c; } .lit-bianco { --lit: #d4af37; }
+
+#storage-warning { position: fixed; left: 12px; right: 12px; top: 12px; z-index: 60;
+  display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  padding: 10px 14px; background: var(--card); color: var(--text);
+  border: 3px solid #b02020; border-radius: 12px; }
