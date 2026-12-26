@@ -47,7 +47,8 @@ function savePartChoice() {
   localStorage.setItem('canti_parts', JSON.stringify(partChoice));
 }
 const RESTORE_KEYS = ['canti_imported', 'canti_edits', 'canti_favorites', 'canti_recent',
-  'canti_font', 'canti_leading', 'canti_chord_hl', 'canti_custom_colors', 'canti_theme', 'canti_notation', ...SCALETTA_KEYS];
+  'canti_font', 'canti_leading', 'canti_chord_hl', 'canti_custom_colors', 'canti_theme', 'canti_notation',
+  'canti_rit', 'canti_hidden', 'canti_books_off', 'canti_nochords', 'canti_speed', ...SCALETTA_KEYS];
 function saveScaletta() {
   localStorage.setItem('canti_scaletta', JSON.stringify(scaletta));
 }
@@ -337,8 +338,12 @@ function currentBackup() {
   return buildBackup({
     imported: importedSongs, edits: songEdits, favorites: [...favorites],
     scaletta, scalette, recent, transpose: transposeMemory,
+    rits: allRits(), parts: partChoice, hidden: [...hiddenSongs],
+    booksOff: [...hiddenBooks()],
     prefs: { notation: state.notation, theme: state.theme,
-      fontScale: state.fontScale, customColors },
+      fontScale: state.fontScale, customColors, leading: state.leading,
+      chordHl: state.chordHl, hideChords: state.hideChords,
+      speed: Number(localStorage.getItem('canti_speed')) || 3 },
   });
 }
 function restoreBackup(backup) {
@@ -361,6 +366,23 @@ function restoreBackup(backup) {
   localStorage.setItem('canti_favorites', JSON.stringify([...favorites]));
   saveScaletta();
   localStorage.setItem('canti_recent', JSON.stringify(recent));
+  const keep = (key, value) => {
+    if (value !== undefined) localStorage.setItem(key, value);
+  };
+  keep('canti_rit', backup.rits && JSON.stringify(backup.rits));
+  if (backup.parts) { partChoice = { ...backup.parts }; savePartChoice(); }
+  if (backup.hidden) {
+    hiddenSongs = new Set(backup.hidden);
+    keep('canti_hidden', JSON.stringify(backup.hidden));
+  }
+  keep('canti_books_off', backup.booksOff && JSON.stringify(backup.booksOff));
+  const { leading, chordHl, hideChords, speed } = backup.prefs;
+  if (leading !== undefined) { state.leading = leading; keep('canti_leading', leading); }
+  if (chordHl !== undefined) { state.chordHl = chordHl; keep('canti_chord_hl', chordHl ? '1' : '0'); }
+  if (hideChords !== undefined) {
+    state.hideChords = hideChords; keep('canti_nochords', hideChords ? '1' : '0');
+  }
+  keep('canti_speed', speed);
   state.fontScale = Math.max(.8, Math.min(2, backup.prefs.fontScale));
   localStorage.setItem('canti_font', String(state.fontScale));
   for (const k of Object.keys(customColors)) delete customColors[k];
@@ -819,7 +841,8 @@ function openSharedScaletta() {
   }
   if (!confirm(`Aprire la scaletta ricevuta (${found.length} canti)?`
     + (missing ? ` ${missing} non ci sono su questo dispositivo.` : '')
-    + (scaletta.length ? ' Sostituisce quella attuale.' : ''))) return;
+    + (scaletta.length ? ' Sostituisce quella attuale.' : '')
+    + '\n\nLe tonalità saranno quelle del mittente.')) return;
   snapshot('Apri scaletta ricevuta', SCALETTA_KEYS);
   scaletta = [...new Set(found.map(([id]) => id))];
   partChoice = {}; savePartChoice();
@@ -1547,7 +1570,7 @@ function render() {
 }
 
 document.querySelector('#credits').textContent =
-  'Libro dei Canti v1.28.0 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
+  'Libro dei Canti v1.29.0 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
   + 'Canti tradizionali e di pubblico dominio; armonizzazioni per chitarra.';
 // --- Banca dati Locale/Online ---
 // Il modo Online si salva solo dopo un collegamento riuscito: se il

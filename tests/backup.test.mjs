@@ -66,3 +66,19 @@ const conf = migrateAliases({
 assert.deepEqual(conf.edits, { tenuto: { title: 'Nuova' } });
 assert.equal(conf.moved.conflicts, 1);
 console.log('migrateAliases: OK');
+
+// Ritornelli e preferenze: andata e ritorno, dati sporchi, backup vecchi.
+const rit = { check: 'abcd1234', from: 0, to: 3, after: { 7: 1, 11: 2 } };
+const full = buildBackup({ ...data, rits: { a: rit, b: { check: 1 }, c: null },
+  parts: { a: 'Comunione', b: 5 }, hidden: ['z'], booksOff: ['Libretto 2'],
+  prefs: { ...data.prefs, leading: 1.8, chordHl: true, hideChords: false, speed: 7 } });
+assert.deepEqual(parseBackup(JSON.parse(JSON.stringify(full))), full);
+assert.deepEqual(full.rits, { a: rit });
+assert.deepEqual(full.parts, { a: 'Comunione' });
+assert.deepEqual([full.hidden, full.booksOff], [['z'], ['Libretto 2']]);
+assert.deepEqual([full.prefs.leading, full.prefs.chordHl, full.prefs.hideChords,
+  full.prefs.speed], [1.8, true, false, 7]);
+for (const key of ['rits', 'parts', 'hidden', 'booksOff']) assert.ok(!(key in backup), key);
+for (const key of ['leading', 'chordHl', 'hideChords', 'speed']) {
+  assert.ok(!(key in backup.prefs), key);
+}

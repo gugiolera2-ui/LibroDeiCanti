@@ -17,6 +17,29 @@ const transposeMap = (v) => {
   }
   return out;
 };
+// Voci aggiunte dopo: entrano solo se presenti, così un backup vecchio
+// lascia sul telefono quelle che ha già.
+const isLine = (n) => Number.isInteger(n) && n >= 0;
+const validRit = (r) => isPlainObject(r) && typeof r.check === 'string'
+  && isLine(r.from) && isLine(r.to) && isPlainObject(r.after)
+  && Object.entries(r.after).every(([line, n]) => /^\d+$/.test(line)
+    && Number.isInteger(n) && n >= 1 && n <= 9);
+const onlyValid = (v, valid) => Object.fromEntries(Object.entries(isPlainObject(v) ? v : {})
+  .filter(([, x]) => valid(x)));
+const extras = (data) => ({
+  ...(isPlainObject(data.rits) ? { rits: onlyValid(data.rits, validRit) } : {}),
+  ...(isPlainObject(data.parts)
+    ? { parts: onlyValid(data.parts, (x) => typeof x === 'string') } : {}),
+  ...(Array.isArray(data.hidden) ? { hidden: stringArray(data.hidden) } : {}),
+  ...(Array.isArray(data.booksOff) ? { booksOff: stringArray(data.booksOff) } : {}),
+});
+const extraPrefs = (p = {}) => ({
+  ...(Number(p.leading) ? { leading: Math.min(2.2, Math.max(1.2, Number(p.leading))) } : {}),
+  ...(typeof p.chordHl === 'boolean' ? { chordHl: p.chordHl } : {}),
+  ...(typeof p.hideChords === 'boolean' ? { hideChords: p.hideChords } : {}),
+  ...(Number(p.speed) ? { speed: Math.min(10, Math.max(1, Math.round(Number(p.speed)))) } : {}),
+});
+
 const validSong = (s) => isPlainObject(s)
   && typeof s.id === 'string' && s.id
   && typeof s.title === 'string' && s.title
@@ -37,7 +60,9 @@ export function buildBackup(data, exportedAt = new Date().toISOString()) {
     recent: stringArray(data.recent).slice(0, 8),
     transpose: transposeMap(data.transpose),
     ...(Array.isArray(data.scalette) ? { scalette: validScalette(data.scalette) } : {}),
+    ...extras(data),
     prefs: {
+      ...extraPrefs(data.prefs),
       notation: data.prefs?.notation === 'int' ? 'int' : 'it',
       theme: THEMES.has(data.prefs?.theme) ? data.prefs.theme : 'pergamena',
       fontScale: Number(data.prefs?.fontScale) || 1,
@@ -68,6 +93,10 @@ export function parseBackup(raw) {
     transpose: raw.transpose,
     scalette: raw.scalette,
     prefs: raw.prefs,
+    rits: raw.rits,
+    parts: raw.parts,
+    hidden: raw.hidden,
+    booksOff: raw.booksOff,
   }, typeof raw.exportedAt === 'string' ? raw.exportedAt : undefined);
 }
 
