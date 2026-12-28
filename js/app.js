@@ -47,7 +47,7 @@ function savePartChoice() {
   localStorage.setItem('canti_parts', JSON.stringify(partChoice));
 }
 const RESTORE_KEYS = ['canti_imported', 'canti_edits', 'canti_favorites', 'canti_recent',
-  'canti_font', 'canti_leading', 'canti_chord_hl', 'canti_custom_colors', 'canti_theme', 'canti_notation',
+  'canti_font', 'canti_leading', 'canti_chord_hl', 'canti_custom_colors', 'canti_theme', 'canti_home_style', 'canti_notation',
   'canti_rit', 'canti_hidden', 'canti_books_off', 'canti_nochords', 'canti_speed', ...SCALETTA_KEYS];
 function saveScaletta() {
   localStorage.setItem('canti_scaletta', JSON.stringify(scaletta));
@@ -153,6 +153,19 @@ swatches.querySelectorAll('.theme-swatch').forEach((el) =>
 document.querySelector('#settings-open').addEventListener('click', () =>
 { renderBooks(); document.querySelector('#settings').showModal(); });
 setTheme(state.theme, true);
+// Stile dei riquadri della home: solo aspetto, cambia subito via CSS.
+function setHomeStyle(style) {
+  const value = style === 'vetrate' ? 'vetrate' : 'riquadri';
+  localStorage.setItem('canti_home_style', value);
+  document.documentElement.dataset.home = value;
+  document.querySelectorAll('[data-home-style]').forEach((b) => {
+    b.classList.toggle('active', b.dataset.homeStyle === value);
+    b.setAttribute('aria-pressed', String(b.dataset.homeStyle === value));
+  });
+}
+setHomeStyle(localStorage.getItem('canti_home_style'));
+document.querySelectorAll('[data-home-style]').forEach((b) =>
+  b.addEventListener('click', () => setHomeStyle(b.dataset.homeStyle)));
 function applyCustomColors() {
   const root = document.documentElement.style;
   if (customColors.bg) { root.setProperty('--bg', customColors.bg);
@@ -340,7 +353,8 @@ function currentBackup() {
     scaletta, scalette, recent, transpose: transposeMemory,
     rits: allRits(), parts: partChoice, hidden: [...hiddenSongs],
     booksOff: [...hiddenBooks()],
-    prefs: { notation: state.notation, theme: state.theme,
+    prefs: { homeStyle: document.documentElement.dataset.home,
+      notation: state.notation, theme: state.theme,
       fontScale: state.fontScale, customColors, leading: state.leading,
       chordHl: state.chordHl, hideChords: state.hideChords,
       speed: Number(localStorage.getItem('canti_speed')) || 3 },
@@ -390,6 +404,7 @@ function restoreBackup(backup) {
   if (Object.keys(customColors).length) {
     localStorage.setItem('canti_custom_colors', JSON.stringify(customColors));
   } else localStorage.removeItem('canti_custom_colors');
+  if (backup.prefs.homeStyle) setHomeStyle(backup.prefs.homeStyle);
   setTheme(backup.prefs.theme, true);
   applyCustomColors();
   setNotation(backup.prefs.notation);
@@ -635,6 +650,17 @@ function mount(html) {
   box.before(...nodes.slice(0, at));
   box.after(...nodes.slice(at + 1));
 }
+// Icone della home: disegni a tratto, prendono i colori del tema.
+const HOME_ICONS = {
+  recent: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3.2 2"/>',
+  list: '<path d="M9.5 6.5H19M9.5 12H19M9.5 17.5H19"/><path d="M5 6.5h.01M5 12h.01M5 17.5h.01" stroke-width="3"/>',
+  star: '<path d="m12 3.8 2.5 5.2 5.7.7-4.2 3.9 1.1 5.6-5.1-2.8-5.1 2.8L8 13.6 3.8 9.7l5.7-.7z"/>',
+  candle: '<path d="M12 3c2 2.200 2.3 4.300 0 5.500-2.300-1.200-2-3.300 0-5.500z"/><path d="M9 11.500h6V20H9zM6.500 20h11"/>',
+  book: '<path d="M12 6.500C10 5 7 4.700 4 5.300V18c3-.6 6-.3 8 1.200 2-1.500 5-1.8 8-1.200V5.300c-3-.6-6-.3-8 1.200zM12 6.500v12.700"/>',
+  note: '<path d="M9 17.500V6l10-2v11.500"/><circle cx="6.500" cy="17.500" r="2.500"/><circle cx="16.500" cy="15.500" r="2.500"/>',
+};
+const homeTitle = (icon, label) => `<span class="home-title"><span class="home-icon" aria-hidden="true"><svg viewBox="0 0 24 24">${HOME_ICONS[icon]}</svg></span>${label}</span>`;
+
 function renderHome() {
   document.body.classList.remove('song-open');
   keepAwake();
@@ -657,14 +683,14 @@ function renderHome() {
     const ib = LITURGICAL_ORDER.indexOf(b[0]);
     return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib) || a[0].localeCompare(b[0]);
   });
-  mount(`
+  mount(`<div class="home">
     <div class="filters">
       <input id="search" type="search" placeholder="Cerca un canto…" value="${esc(state.query)}">
     </div>
-    ${recent.length ? `<section class="area area-recent"><details class="fav-group"><summary>🕘 Ultimi aperti <span class="tag">${recent.length}</span></summary>
+    ${recent.length ? `<section class="area area-recent"><details class="fav-group"><summary>${homeTitle('recent', 'Ultimi aperti')} <span class="tag">${recent.length}</span></summary>
       ${recent.map((id) => songs.find((x) => x.id === id)).filter(Boolean).map(songRow).join('')}</details></section>` : ''}
     ${hiddenBooks().size ? `<p class="muted">📚 Libri filtrati: ${shown.length} canti su ${songs.length}, stelline comprese. Si cambia in ⚙️.</p>` : ''}
-    <section class="area area-scaletta"><details class="fav-group"><summary>📋 Scaletta della celebrazione <span class="tag">${scaletta.length}</span></summary>
+    <section class="area area-scaletta tile"><details class="fav-group"><summary>${homeTitle('list', 'Scaletta della celebrazione')} <span class="tag">${scaletta.length}</span></summary>
     ${dayBanner(massDay())}
     <button type="button" class="btn" id="suggest-open">✨ Suggerisci i canti</button>
     <div class="slots">${scalettaRows(songs, massDay())}</div>
@@ -680,16 +706,16 @@ function renderHome() {
         <span class="muted">${s.ids.length} canti</span></span>
         <button type="button" class="btn" data-load="${i}">Apri</button>
         <button type="button" class="btn" data-delete="${i}" aria-label="Elimina">🗑️</button></div>`).join('')}</details>` : ''}</details></section>
-    ${favs.length ? `<section class="area area-fav"><h3>⭐ Preferiti per parte della Messa</h3>
-      ${groups.map(([cat, list]) => `<details class="fav-group"><summary>${esc(cat)} <span class="tag">${list.length}</span></summary>${list.map(songRow).join('')}</details>`).join('')}</section>`
-      : '<p class="muted">Metti una stellina ☆ ai canti che usi: qui li ritrovi raggruppati per parte della Messa.</p>'}
-    <section class="area area-tempo"><h3>🕯️ Tempo liturgico</h3><div class="controls">
-    ${TEMPI.map((t) => `<button type="button" class="btn" data-tempo="${t}">${t}</button>`).join('')}</div></section>
-    <section class="area area-sections"><h3>📚 Sezioni</h3>
+    <section class="area area-fav tile"><details class="fav-group"><summary>${homeTitle('star', 'Preferiti per parte della Messa')} <span class="tag">${favs.length}</span></summary>
+      ${favs.length ? groups.map(([cat, list]) => `<details class="fav-group"><summary>${esc(cat)} <span class="tag">${list.length}</span></summary>${list.map(songRow).join('')}</details>`).join('')
+      : '<p class="muted">Metti una stellina ☆ ai canti che usi: qui li ritrovi raggruppati per parte della Messa.</p>'}</details></section>
+    <section class="area area-tempo tile"><details class="fav-group"><summary>${homeTitle('candle', 'Tempo liturgico')}</summary><div class="controls">
+    ${TEMPI.map((t) => `<button type="button" class="btn" data-tempo="${t}">${t}</button>`).join('')}</div></details></section>
+    <section class="area area-sections tile"><details class="fav-group"><summary>${homeTitle('book', 'Sezioni')} <span class="tag">${sections.length}</span></summary>
     ${sections.map(([c, n]) => `<button type="button" class="song-row" data-section="${esc(c)}">
-      <span><b>${esc(c)}</b></span><span class="tag">${n}</span></button>`).join('')}
-    <button type="button" class="song-row" data-section="all">
-      <span><b>Tutti i canti</b></span><span class="tag">${shown.length}</span></button></section>`);
+      <span><b>${esc(c)}</b></span><span class="tag">${n}</span></button>`).join('')}</details></section>
+    <button type="button" class="song-row home-all" data-section="all">
+      ${homeTitle('note', '<b>Tutti i canti</b>')}<span class="tag">${shown.length}</span></button></div>`);
   view.querySelector('#search').oninput = (e) => {
     state.query = e.target.value;
     if (state.query) { enterList(); state.category = 'all'; renderList(); }
@@ -1650,7 +1676,7 @@ function render() {
 }
 
 document.querySelector('#credits').textContent =
-  'Libro dei Canti v1.32.0 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
+  'Libro dei Canti v1.33.0 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
   + 'Canti tradizionali e di pubblico dominio; armonizzazioni per chitarra.';
 // --- Banca dati Locale/Online ---
 // Il modo Online si salva solo dopo un collegamento riuscito: se il
