@@ -194,6 +194,13 @@ body.song-open .page-bar #back { flex: 0 0 auto; margin-left: auto; min-width: 5
   border-bottom: 2px solid var(--border);
   display: flex; align-items: center; justify-content: space-between; }
 .letter-bar[hidden] { display: none; }
+.az { position: absolute; top: 100%; left: 0; right: 0; padding: 10px 14px;
+  background: var(--bg); border-bottom: 2px solid var(--border);
+  box-shadow: 0 8px 18px rgba(0,0,0,.3);
+  display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+.az[hidden] { display: none; }
+.az .btn { min-height: 44px; font-weight: bold; }
+.az .btn.current { background: var(--accent); color: var(--on-accent); }
 #letter-start { min-width: 90px; font-weight: bold; }
 html { background: var(--bg); }
 .area { border: 1px solid var(--border); border-radius: 14px;

@@ -609,7 +609,9 @@ function updateLetterBar() {
   bar.hidden = false;
   const h = currentLetter(bar);
   bar.hidden = !h;
-  if (h) bar.querySelector('#letter-start').textContent = `🔤 ${h.textContent}`;
+  bar.querySelector('.az').hidden = true;
+  bar.querySelector('#letter-start').setAttribute('aria-expanded', 'false');
+  if (h) bar.querySelector('#letter-start').textContent = `🔤 ${h.textContent} ▾`;
 }
 window.addEventListener('scroll', updateLetterBar, { passive: true });
 function mount(html) {
@@ -1009,8 +1011,10 @@ function renderList() {
       </select>
     </div>
     ${!query && results.length ? `<div class="letter-bar" hidden>
-      <button type="button" class="btn" id="letter-start" aria-label="Inizio della lettera"></button>
+      <button type="button" class="btn" id="letter-start" aria-label="Indice delle lettere" aria-expanded="false"></button>
+      <button type="button" class="btn" id="list-search" aria-label="Cerca un canto">🔍 Cerca</button>
       <button type="button" class="btn" id="list-top" aria-label="Torna all'inizio">⬆️ Inizio</button>
+      <div class="az" hidden></div>
     </div>` : ''}
     ${results.map((song, i) => `${!query && (i === 0
         || norm(results[i - 1].title)[0] !== norm(song.title)[0])
@@ -1025,11 +1029,30 @@ function renderList() {
     if (history.state?.screen === 'list') history.back(); else showHome();
   });
   view.querySelector('#list-top')?.addEventListener('click', () => window.scrollTo(0, 0));
+  view.querySelector('#list-search')?.addEventListener('click', () => {
+    window.scrollTo(0, 0);
+    view.querySelector('#search').focus({ preventScroll: true });
+  });
   view.querySelector('#letter-start')?.addEventListener('click', () => {
     const bar = view.querySelector('.letter-bar');
-    const h = currentLetter(bar);
-    if (h) window.scrollTo(0, h.getBoundingClientRect().top + window.scrollY
+    const az = bar.querySelector('.az');
+    if (az.hidden) {
+      const current = currentLetter(bar)?.textContent;
+      az.innerHTML = [...view.querySelectorAll('h4.letter')].map((h) =>
+        `<button type="button" class="btn${h.textContent === current ? ' current' : ''}">${esc(h.textContent)}</button>`).join('');
+    }
+    az.hidden = !az.hidden;
+    bar.querySelector('#letter-start').setAttribute('aria-expanded', String(!az.hidden));
+  });
+  view.querySelector('.az')?.addEventListener('click', (event) => {
+    const letter = event.target.closest('button')?.textContent;
+    const h = [...view.querySelectorAll('h4.letter')].find((x) => x.textContent === letter);
+    if (!h) return;
+    const bar = view.querySelector('.letter-bar');
+    bar.querySelector('.az').hidden = true;
+    window.scrollTo(0, h.getBoundingClientRect().top + window.scrollY
       - document.querySelector('header').offsetHeight - bar.offsetHeight);
+    updateLetterBar();
   });
   updateLetterBar();
   view.querySelector('#search').oninput = (e) => {
@@ -1627,7 +1650,7 @@ function render() {
 }
 
 document.querySelector('#credits').textContent =
-  'Libro dei Canti v1.31.0 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
+  'Libro dei Canti v1.32.0 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
   + 'Canti tradizionali e di pubblico dominio; armonizzazioni per chitarra.';
 // --- Banca dati Locale/Online ---
 // Il modo Online si salva solo dopo un collegamento riuscito: se il
