@@ -592,6 +592,26 @@ function wireRows() {
 }
 // Disegna la pagina senza togliere dal DOM la casella di ricerca se ci si
 // sta scrivendo: sostituirla chiuderebbe la tastiera del telefono.
+// Barra fissa dell'elenco: dice in quale lettera si è. Compare solo
+// quando la prima lettera è già passata sotto l'intestazione.
+function currentLetter(bar) {
+  const limit = document.querySelector('header').offsetHeight + bar.offsetHeight + 4;
+  let found = null;
+  for (const h of view.querySelectorAll('h4.letter')) {
+    if (h.getBoundingClientRect().top > limit) break;
+    found = h;
+  }
+  return found;
+}
+function updateLetterBar() {
+  const bar = view.querySelector('.letter-bar');
+  if (!bar) return;
+  bar.hidden = false;
+  const h = currentLetter(bar);
+  bar.hidden = !h;
+  if (h) bar.querySelector('#letter-start').textContent = `🔤 ${h.textContent}`;
+}
+window.addEventListener('scroll', updateLetterBar, { passive: true });
 function mount(html) {
   const input = view.querySelector('#search');
   const box = input?.parentElement;
@@ -988,6 +1008,10 @@ function renderList() {
         ${TEMPI.map((t) => `<option ${state.tempo === t ? 'selected' : ''}>${t}</option>`).join('')}
       </select>
     </div>
+    ${!query && results.length ? `<div class="letter-bar" hidden>
+      <button type="button" class="btn" id="letter-start" aria-label="Inizio della lettera"></button>
+      <button type="button" class="btn" id="list-top" aria-label="Torna all'inizio">⬆️ Inizio</button>
+    </div>` : ''}
     ${results.map((song, i) => `${!query && (i === 0
         || norm(results[i - 1].title)[0] !== norm(song.title)[0])
         ? `<h4 class="letter">${esc(norm(song.title)[0].toUpperCase())}</h4>` : ''}
@@ -1000,6 +1024,14 @@ function renderList() {
     view.querySelector('#go-home')?.addEventListener('click', () => {
     if (history.state?.screen === 'list') history.back(); else showHome();
   });
+  view.querySelector('#list-top')?.addEventListener('click', () => window.scrollTo(0, 0));
+  view.querySelector('#letter-start')?.addEventListener('click', () => {
+    const bar = view.querySelector('.letter-bar');
+    const h = currentLetter(bar);
+    if (h) window.scrollTo(0, h.getBoundingClientRect().top + window.scrollY
+      - document.querySelector('header').offsetHeight - bar.offsetHeight);
+  });
+  updateLetterBar();
   view.querySelector('#search').oninput = (e) => {
     state.query = e.target.value;
     renderList();
@@ -1595,7 +1627,7 @@ function render() {
 }
 
 document.querySelector('#credits').textContent =
-  'Libro dei Canti v1.30.0 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
+  'Libro dei Canti v1.31.0 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
   + 'Canti tradizionali e di pubblico dominio; armonizzazioni per chitarra.';
 // --- Banca dati Locale/Online ---
 // Il modo Online si salva solo dopo un collegamento riuscito: se il

@@ -188,6 +188,13 @@ body.song-open .page-bar #back { flex: 0 0 auto; margin-left: auto; min-width: 5
 .filters { grid-template-columns: 1fr; }
 @media (min-width: 560px) { .filters { grid-template-columns: 1fr 180px; } }
 .letter { margin: 14px 0 4px; color: var(--muted); }
+/* Altezza nulla nel flusso: comparendo non sposta l'elenco. */
+.letter-bar { position: sticky; top: var(--header-h, 74px); z-index: 4;
+  height: 56px; margin: 0 -14px -56px; padding: 0 14px; background: var(--bg);
+  border-bottom: 2px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between; }
+.letter-bar[hidden] { display: none; }
+#letter-start { min-width: 90px; font-weight: bold; }
 html { background: var(--bg); }
 .area { border: 1px solid var(--border); border-radius: 14px;
   padding: 10px 12px 12px; margin: 14px 0; background: var(--card); }
