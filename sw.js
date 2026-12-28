@@ -1,5 +1,5 @@
 // Service worker Libro dei Canti: precache completo, offline vero.
-const APP_VERSION = '1.33.1';
+const APP_VERSION = '1.33.2';
 const CACHE_NAME = `libro-canti-${APP_VERSION}`;
 const ASSETS = ['./', './index.html', './css/style.css', './js/app.js',
   './js/chords.js', './js/backup.js', './js/sync.js', './js/drive.js', './js/songs.js', './js/extra.js', './js/liturgia.js', './js/diagrammi.js', './manifest.json', './icons/icon.svg'];
@@ -33,12 +33,15 @@ self.addEventListener('fetch', (event) => {
   event.respondWith((async () => {
     const cache = await caches.open(CACHE_NAME);
     const cached = await cache.match(request, { ignoreSearch: true });
-    const network = fetch(request).then((response) => {
-      if (response.ok) cache.put(request, response.clone());
-      return response;
+    // Prima la copia della versione installata, senza riscriverla in
+    // sottofondo: la memoria del browser può restituire file vecchi e
+    // riportare l'app alla versione precedente. Si aggiorna solo
+    // cambiando APP_VERSION.
+    if (cached) return cached;
+    const response = await fetch(request.url, { cache: 'no-cache' }).then((r) => {
+      if (r.ok) cache.put(request, r.clone());
+      return r;
     }).catch(() => null);
-    if (cached) { event.waitUntil(network); return cached; }
-    const response = await network;
     if (response) return response;
     if (request.mode === 'navigate') return cache.match('./index.html');
     return new Response('Offline', { status: 503 });
