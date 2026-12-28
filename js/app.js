@@ -476,6 +476,31 @@ document.querySelector('#import-pack')?.addEventListener('change', async (e) => 
   }
   e.target.value = '';
 });
+document.querySelector('#clear-stars')?.addEventListener('click', () => {
+  // Anche le stelline presenti solo nel registro condiviso vanno spente,
+  // altrimenti tornerebbero alla sincronizzazione successiva.
+  const ids = [...new Set([...favorites, ...deriveFavorites(dbEntries, [...favorites])])];
+  if (!ids.length) { alert('Non ci sono stelline da togliere.'); return; }
+  const online = dbMode === 'online';
+  if (!confirm(`Togliere tutte le ${ids.length} stelline?\n`
+    + (online ? 'La banca dati è online: spariscono anche per chi la condivide.'
+      : 'Sei in modalità locale: se poi colleghi un file online, le sue stelline tornano.'))) return;
+  const typed = prompt('Per procedere scrivi CONFERMA');
+  if (typed === null) return;
+  if (typed.trim().toUpperCase() !== 'CONFERMA') {
+    alert('Parola non corretta: nessuna stellina è stata tolta.'); return;
+  }
+  favorites = new Set();
+  localStorage.setItem('canti_favorites', '[]');
+  if (online) {
+    for (const songId of ids) {
+      const entry = newEntry('favorite', { songId, value: false }, authorName());
+      dbEntries.push(entry); dbOutbox.push(entry);
+    }
+    saveDbState(); syncOnline();
+  }
+  render();
+});
 document.querySelector('#remove-imported')?.addEventListener('click', () => {
   if (!importedSongs.length) { alert('Nessun canto importato.'); return; }
   if (confirm(`Rimuovere i ${importedSongs.length} canti importati da questo telefono?`)) {
@@ -1570,7 +1595,7 @@ function render() {
 }
 
 document.querySelector('#credits').textContent =
-  'Libro dei Canti v1.29.0 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
+  'Libro dei Canti v1.30.0 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
   + 'Canti tradizionali e di pubblico dominio; armonizzazioni per chitarra.';
 // --- Banca dati Locale/Online ---
 // Il modo Online si salva solo dopo un collegamento riuscito: se il
