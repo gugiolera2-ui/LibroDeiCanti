@@ -322,15 +322,16 @@ dialog#settings { max-height: 92dvh; overflow-y: auto; }
 
 /* Stile «vetrate»: fasce a tutta larghezza con un grande disegno. */
 [data-home="vetrate"] .home > .tile { grid-column: 1 / -1; }
-[data-home="vetrate"] .home > .tile > .fav-group:not([open]) > summary { min-height: 108px;
-  flex-direction: row; justify-content: flex-start; align-items: flex-end;
-  overflow: hidden; text-align: left; font-size: 1.2rem; }
-[data-home="vetrate"] .home > .tile > .fav-group:not([open]) > summary .home-title { text-align: left; }
+/* Il disegno ha il suo spazio a destra: il testo non ci passa sopra. */
+[data-home="vetrate"] .home > .tile > .fav-group:not([open]) > summary { min-height: 78px;
+  flex-direction: row; justify-content: flex-start; align-items: center; gap: 10px;
+  padding-right: 76px; text-align: left; font-size: 1.1rem; }
+[data-home="vetrate"] .home > .tile > .fav-group:not([open]) > summary .home-title { flex: 1; min-width: 0; margin: 0; text-align: left; align-items: flex-start; }
 [data-home="vetrate"] .home > .tile > .fav-group:not([open]) > summary .home-icon { position: absolute;
-  right: -4px; top: -6px; width: 116px; height: 116px; background: none; opacity: .3; }
-[data-home="vetrate"] .home > .tile > .fav-group:not([open]) > summary .home-icon svg { width: 110px;
-  height: 110px; stroke-width: 1.2; }
-[data-home="vetrate"] .home > .tile > .fav-group:not([open]) > summary .tag { left: 14px; right: auto; }
+  right: 12px; top: calc(50% - 28px); width: 56px; height: 56px; background: none; opacity: .55; }
+[data-home="vetrate"] .home > .tile > .fav-group:not([open]) > summary .home-icon svg { width: 56px;
+  height: 56px; stroke-width: 1.3; }
+[data-home="vetrate"] .home > .tile > .fav-group:not([open]) > summary .tag { position: static; }
 [data-home-style].active { background: var(--accent); color: var(--on-accent); }
 
 /* Ritornello ripetuto */
