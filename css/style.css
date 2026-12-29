@@ -423,3 +423,34 @@ body.chord-hl .song-body .chord:not(:empty) { background: var(--accent-soft);
   .page-bar .key-mini { min-width: 24px; }
   body.song-open .page-bar #back { min-width: 46px; padding: 0 6px; }
 }
+
+/* Stampa dei canti scelti */
+#print-dialog { background: var(--card); color: var(--text); border: 1px solid var(--border);
+  border-radius: 14px; width: min(92vw, 420px); max-height: 90dvh; padding: 16px; font-family: inherit; }
+#print-dialog::backdrop { background: rgba(0,0,0,.55); }
+#print-dialog .controls { position: static; background: transparent; }
+#print-dialog input[type="search"] { width: 100%; box-sizing: border-box; padding: 10px; font: inherit; }
+.print-list { max-height: 34dvh; overflow-y: auto; margin: 8px 0; }
+.print-list label { display: flex; gap: 10px; align-items: center; padding: 9px 2px;
+  border-bottom: 1px solid var(--border); }
+#print-dialog input[type="checkbox"] { width: 20px; height: 20px; flex: none; }
+#print-area { position: absolute; left: -10000px; top: 0; }
+.print-page { --chord: #8a1f11; --accent: #000; width: 190mm; height: 276mm; display: flex;
+  flex-direction: column; color: #000; line-height: 1.25; }
+.print-page .song-title { margin: 0; font-size: 1.35em; line-height: 1.15; }
+.print-page .song-meta { margin: 0 0 .6em; font-size: .7em; color: #444; }
+.print-body { flex: 1; min-height: 0; column-fill: auto; column-gap: 10mm; }
+.print-body .song-line, .print-body .section-label { margin: 0 0 .12em; break-inside: avoid;
+  white-space: pre; }
+.print-body .stanza-gap { height: .8em; }
+.print-page.wrap .print-body .song-line, .print-page.wrap .print-body .section-label { white-space: pre-wrap; }
+.print-page.long { height: auto; }
+@page { size: A4; margin: 10mm; }
+@media print {
+  body.printing { background: #fff; margin: 0; }
+  body.printing > :not(#print-area) { display: none !important; }
+  body.printing #print-area { position: static; }
+  body.printing .print-page { break-after: page; print-color-adjust: exact;
+    -webkit-print-color-adjust: exact; }
+  body.printing .print-page:last-child { break-after: auto; }
+}

@@ -1,4 +1,5 @@
 // Libro dei Canti — testi con accordi, trasposizione e notazione IT/INT.
+import { openPrintDialog } from './print.js';
 import { SONGS } from './songs.js';
 import {
   capoSuggestion, isMinorKey, keyName, keyPc, transposeChord, parseChord, transposeFreeChordLine, unwrapBracketAnnotations } from './chords.js';
@@ -540,7 +541,20 @@ document.querySelector('#reset-key').addEventListener('click', () => {
     localStorage.setItem('canti_transpose', JSON.stringify(transposeMemory)); }
   render();
 });
-document.querySelector('#print-song').addEventListener('click', () => window.print());
+// Un foglio di stampa: titolo, tonalità (quella scelta per il canto) e testo.
+function printSheet(song) {
+  const semitones = transposeMemory[song.id] ?? 0;
+  const targetPc = keyPc(song.key) + semitones;
+  const minor = isMinorKey(song.key);
+  return `<h2 class="song-title">${esc(song.title)}</h2>
+    <p class="song-meta">${esc(song.category)} · tonalità ${esc(keyName(targetPc, minor, state.notation))}</p>
+    <div class="print-body">${songRows(song, semitones, targetPc, minor).body}</div>`;
+}
+document.querySelector('#print-songs').addEventListener('click', () => {
+  document.querySelector('#settings').close();
+  openPrintDialog({ songs: allSongs(), scaletta, favorites: [...favorites],
+    current: state.songId, hideChords: state.hideChords, sheet: printSheet });
+});
 
 const LITURGICAL_ORDER = ['Ingresso','Atto penitenziale','Gloria','Salmi',
   'Acclamazione al Vangelo','Offertorio','Dossologia','Santo',
@@ -1294,19 +1308,14 @@ view.addEventListener('click', (e) => {
 }, true);
 chordDialog.addEventListener('click', () => chordDialog.close());
 
-function renderSong(song) {
-  document.body.classList.add('song-open');
-  keepAwake();
-  const originalPc = keyPc(song.key);
-  const minor = isMinorKey(song.key);
-  const targetPc = originalPc + state.transpose;
-  const capo = capoSuggestion(((targetPc % 12) + 12) % 12, minor);
+// Testo del canto in HTML: serve alla pagina del canto e alla stampa.
+function songRows(song, semitones, targetPc, minor) {
   const renderRow = (line) => {
     if (!line.trim()) return '<div class="stanza-gap"></div>';
     if (/^(Rit\.|Ritornello|Strofa|Coro)/i.test(line.trim()) && !line.includes('[')) {
       return `<p class="section-label">${esc(line.trim())}</p>`;
     }
-    return renderLine(line, state.transpose, targetPc, minor);
+    return renderLine(line, semitones, targetPc, minor);
   };
   const lines = song.body.split('\n');
   const rows = markRefrain(lines, lines.map(renderRow));
@@ -1321,6 +1330,17 @@ function renderSong(song) {
     }
     return html + again;
   }).join('');
+  return { rit, body };
+}
+
+function renderSong(song) {
+  document.body.classList.add('song-open');
+  keepAwake();
+  const originalPc = keyPc(song.key);
+  const minor = isMinorKey(song.key);
+  const targetPc = originalPc + state.transpose;
+  const capo = capoSuggestion(((targetPc % 12) + 12) % 12, minor);
+  const { rit, body } = songRows(song, state.transpose, targetPc, minor);
   // Solo pagine, come un ePub: barra minima in basso, tutto il resto
   // è la pagina del canto. Comandi secondari nella rotella.
   view.innerHTML = `
@@ -1676,7 +1696,7 @@ function render() {
 }
 
 document.querySelector('#credits').textContent =
-  'Libro dei Canti v1.33.2 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
+  'Libro dei Canti v1.34.0 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
   + 'Canti tradizionali e di pubblico dominio; armonizzazioni per chitarra.';
 // --- Banca dati Locale/Online ---
 // Il modo Online si salva solo dopo un collegamento riuscito: se il
