@@ -638,7 +638,14 @@ function updateLetterBar() {
   if (!bar) return;
   bar.hidden = false;
   const h = currentLetter(bar);
-  bar.hidden = !h;
+  // Nei risultati di una ricerca non ci sono lettere: la barra compare
+  // quando la casella è uscita di vista, senza il tasto dell'indice.
+  const searching = !view.querySelector('h4.letter');
+  bar.querySelector('#letter-start').hidden = searching;
+  bar.hidden = searching
+    ? view.querySelector('#search').getBoundingClientRect().bottom
+      > document.querySelector('header').offsetHeight
+    : !h;
   bar.querySelector('.az').hidden = true;
   bar.querySelector('#letter-start').setAttribute('aria-expanded', 'false');
   if (h) bar.querySelector('#letter-start').textContent = `🔤 ${h.textContent} ▾`;
@@ -1052,7 +1059,7 @@ function renderList() {
         ${TEMPI.map((t) => `<option ${state.tempo === t ? 'selected' : ''}>${t}</option>`).join('')}
       </select>
     </div>
-    ${!query && results.length ? `<div class="letter-bar" hidden>
+    ${results.length ? `<div class="letter-bar" hidden>
       <button type="button" class="btn" id="letter-start" aria-label="Indice delle lettere" aria-expanded="false"></button>
       <button type="button" class="btn" id="list-search" aria-label="Cerca un canto">🔍 Cerca</button>
       <button type="button" class="btn" id="list-top" aria-label="Torna all'inizio">⬆️ Inizio</button>
@@ -1707,7 +1714,7 @@ function render() {
 }
 
 document.querySelector('#credits').textContent =
-  'Libro dei Canti v1.35.1 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
+  'Libro dei Canti v1.35.2 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
   + 'Canti tradizionali e di pubblico dominio; armonizzazioni per chitarra.';
 // --- Banca dati Locale/Online ---
 // Il modo Online si salva solo dopo un collegamento riuscito: se il

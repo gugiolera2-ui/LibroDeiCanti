@@ -455,3 +455,4 @@ body.chord-hl .song-body .chord:not(:empty) { background: var(--accent-soft);
     -webkit-print-color-adjust: exact; }
   body.printing .print-page:last-child { break-after: auto; }
 }
+#letter-start[hidden] { display: none; }
