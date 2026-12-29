@@ -698,10 +698,11 @@ function renderHome() {
     const ib = LITURGICAL_ORDER.indexOf(b[0]);
     return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib) || a[0].localeCompare(b[0]);
   });
-  mount(`<div class="home">
-    <div class="filters">
+  // La casella sta fuori da .home, come nell'elenco: mount() la lascia al
+  // suo posto e la tastiera non si chiude alla prima lettera.
+  mount(`<div class="filters">
       <input id="search" type="search" placeholder="Cerca un canto…" value="${esc(state.query)}">
-    </div>
+    </div><div class="home">
     ${recent.length ? `<section class="area area-recent"><details class="fav-group"><summary>${homeTitle('recent', 'Ultimi aperti')} <span class="tag">${recent.length}</span></summary>
       ${recent.map((id) => songs.find((x) => x.id === id)).filter(Boolean).map(songRow).join('')}</details></section>` : ''}
     ${hiddenBooks().size ? `<p class="muted">📚 Libri filtrati: ${shown.length} canti su ${songs.length}, stelline comprese. Si cambia in ⚙️.</p>` : ''}
@@ -1706,7 +1707,7 @@ function render() {
 }
 
 document.querySelector('#credits').textContent =
-  'Libro dei Canti v1.35.0 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
+  'Libro dei Canti v1.35.1 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
   + 'Canti tradizionali e di pubblico dominio; armonizzazioni per chitarra.';
 // --- Banca dati Locale/Online ---
 // Il modo Online si salva solo dopo un collegamento riuscito: se il
