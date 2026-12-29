@@ -5,6 +5,31 @@ const esc = (v) => String(v ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt
 const plain = (s) => String(s).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 const MAX_PT = 34; const MIN_PT = 9;
 
+// Accordi scritti su righe separate: stanno nello stesso blocco del
+// loro testo, così un cambio di colonna o di pagina non li divide.
+function chordsOnly(el) {
+  if (!el.querySelector('.chord')) return false;
+  const copy = el.cloneNode(true);
+  copy.querySelectorAll('.chord').forEach((c) => c.remove());
+  return !/\p{L}/u.test(copy.textContent);
+}
+const isGap = (el) => el.classList.contains('stanza-gap');
+export function keepChordsWithText(box) {
+  const rows = [...box.children];
+  for (let i = 0; i < rows.length; i += 1) {
+    if (!chordsOnly(rows[i])) continue;
+    let j = i; let gap = false;
+    while (rows[j + 1] && (isGap(rows[j]) || chordsOnly(rows[j]))) { j += 1; gap ||= isGap(rows[j]); }
+    // Giro di accordi staccato da una riga vuota: vale per tutta la strofa.
+    if (gap) while (rows[j + 1] && !isGap(rows[j + 1]) && !chordsOnly(rows[j + 1])) j += 1;
+    const keep = document.createElement('div');
+    keep.className = 'keep';
+    rows[i].before(keep);
+    keep.append(...rows.slice(i, j + 1));
+    i = j;
+  }
+}
+
 // Prova una disposizione e dice il carattere più grande che sta nel foglio.
 function bestSize(page, body, columns, wrap) {
   body.style.columnCount = columns;
@@ -26,10 +51,17 @@ function bestSize(page, body, columns, wrap) {
 
 export function fitPage(page) {
   const body = page.querySelector('.print-body');
+  keepChordsWithText(body);
+  // Se una riga di accordi sta proprio sopra le sue parole, andare a capo
+  // li sposterebbe. Un giro di accordi staccato può invece andare a capo.
+  const above = !page.closest('.no-chords') && [...body.querySelectorAll('.keep')].some((keep) => {
+    const rows = [...keep.children];
+    return rows.some((row, i) => i && !isGap(row) && !chordsOnly(row) && chordsOnly(rows[i - 1]));
+  });
   // Prima le righe come sono scritte; si va a capo solo se serve a
   // non scendere sotto i 13 punti.
   let options = [1, 2].map((c) => ({ c, wrap: false, pt: bestSize(page, body, c, false) }));
-  if (Math.max(...options.map((o) => o.pt)) < 13) {
+  if (Math.max(...options.map((o) => o.pt)) < (above ? MIN_PT : 13)) {
     options = options.concat([1, 2].map((c) => ({ c, wrap: true, pt: bestSize(page, body, c, true) })));
   }
   const best = options.reduce((a, b) => (b.pt > a.pt ? b : a));

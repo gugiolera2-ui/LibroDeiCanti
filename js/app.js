@@ -1,5 +1,5 @@
 // Libro dei Canti — testi con accordi, trasposizione e notazione IT/INT.
-import { openPrintDialog } from './print.js';
+import { openPrintDialog, keepChordsWithText } from './print.js';
 import { SONGS } from './songs.js';
 import {
   capoSuggestion, isMinorKey, keyName, keyPc, transposeChord, parseChord, transposeFreeChordLine, unwrapBracketAnnotations } from './chords.js';
@@ -1125,7 +1125,8 @@ function renderLine(rawLine, semitones, targetKeyPc, minor = false) {
   if (/^(\[[^\]]+\]\s*)+$/.test(line.trim())) {
     return [...line.matchAll(/\[([^\]]+)\]/g)]
       .map((m) => `<span class="chord">${esc(transposeChord(m[1], semitones, state.notation, targetKeyPc, minor))}</span>`)
-      .join(' ');
+      .join(' ')
+      .replace(/^[\s\S]*$/, '<p class="song-line only-chords">$&</p>');
   }
   // ChordPro: [Accordo]sillaba — ogni accordo sopra la sua sillaba.
   const parts = line.split(/(\[[^\]]+\])/).filter(Boolean);
@@ -1391,6 +1392,7 @@ function renderSong(song) {
       <button type="button" class="btn${state.chordHl ? ' active' : ''}" id="chord-hl" aria-pressed="${state.chordHl}">🖍️ Evidenzia accordi</button>
       <button type="button" class="btn" id="edit-song">✏️ Modifica canto</button>
     </div>`;
+  keepChordsWithText(view.querySelector('#song-body'));
   const on = (id, fn) => view.querySelector(id).addEventListener('click', fn);
   const menu = view.querySelector('#more-menu');
   const showMenu = (open) => {
@@ -1696,7 +1698,7 @@ function render() {
 }
 
 document.querySelector('#credits').textContent =
-  'Libro dei Canti v1.34.0 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
+  'Libro dei Canti v1.34.1 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
   + 'Canti tradizionali e di pubblico dominio; armonizzazioni per chitarra.';
 // --- Banca dati Locale/Online ---
 // Il modo Online si salva solo dopo un collegamento riuscito: se il

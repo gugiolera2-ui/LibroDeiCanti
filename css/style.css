@@ -445,6 +445,7 @@ body.chord-hl .song-body .chord:not(:empty) { background: var(--accent-soft);
 .print-body .stanza-gap { height: .8em; }
 .print-page.wrap .print-body .song-line, .print-page.wrap .print-body .section-label { white-space: pre-wrap; }
 .print-page.long { height: auto; }
+.keep, .song-body.paged .keep { break-inside: avoid; }
 @page { size: A4; margin: 10mm; }
 @media print {
   body.printing { background: #fff; margin: 0; }
