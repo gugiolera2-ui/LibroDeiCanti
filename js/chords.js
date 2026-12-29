@@ -261,3 +261,43 @@ export function unwrapBracketAnnotations(line) {
     return content.trim();
   });
 }
+
+// Riga di soli accordi scritta sopra le parole: ogni accordo si aggancia
+// alla sillaba che ha sotto (stessa colonna), così andando a capo restano
+// insieme. Restituisce la riga unita, oppure null se non è quel caso.
+export function mergeChordLine(chordLine, lyric) {
+  if (!/\p{L}/u.test(lyric) || lyric.includes('[') || chordLine.includes('[')) return null;
+  if (transposeFreeChordLine(lyric, 0)) return null;
+  const found = [];
+  for (const m of chordLine.matchAll(/[^\s,]+/g)) {
+    const chord = transposeFreeChordLine(`${m[0]} ${m[0]}`, 0)?.find((s) => s.chord);
+    if (chord) { found.push({ at: m.index, name: chord.text }); continue; }
+    // Suffisso staccato ("Re 7"): va con l'accordo precedente.
+    if (found.length && /^(4|6|7|9|11|13|7\+|-)$/.test(m[0])) {
+      found[found.length - 1].name += m[0] === '-' ? 'm' : m[0];
+      continue;
+    }
+    return null; // c'è dell'altro (FINE:, x2…): si lascia com'è
+  }
+  if (!found.length) return null;
+  let out = '';
+  let done = 0;
+  let after = '';
+  for (const [n, { at, name }] of found.entries()) {
+    let i = Math.max(at, done);
+    let word = i;
+    while (word < lyric.length && lyric[word] === ' ') word += 1;
+    // In uno spazio va alla parola dopo, a meno che quella non spetti
+    // all'accordo seguente: allora resta nella pausa.
+    if (!(word > i && found[n + 1] && found[n + 1].at <= word + 1)) i = word;
+    // A una lettera dall'inizio della parola: è l'inizio della parola.
+    if (i < lyric.length && i - 1 > done - 1 && lyric[i - 1] !== ' ' && (i < 2 || lyric[i - 2] === ' ')) i -= 1;
+    if (i >= lyric.length) { after += `  [${name}]`; continue; }
+    out += `${lyric.slice(done, i)}[${name}]`;
+    done = i;
+    // Il prossimo accordo sta almeno una lettera più avanti.
+    out += lyric[done] ?? '';
+    done += 1;
+  }
+  return (out + lyric.slice(done) + after).replace(/ {3,}/g, '   ');
+}

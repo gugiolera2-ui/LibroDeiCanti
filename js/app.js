@@ -2,7 +2,8 @@
 import { openPrintDialog, keepChordsWithText } from './print.js';
 import { SONGS } from './songs.js';
 import {
-  capoSuggestion, isMinorKey, keyName, keyPc, transposeChord, parseChord, transposeFreeChordLine, unwrapBracketAnnotations } from './chords.js';
+  capoSuggestion, isMinorKey, keyName, keyPc, transposeChord, parseChord, transposeFreeChordLine, unwrapBracketAnnotations, mergeChordLine,
+} from './chords.js';
 import { backupCounts, buildBackup, migrateAliases, parseBackup } from './backup.js';
 import { almost, hash, inTempo, watchStorage, itDate, offerUndo, shareText, snapshot, TEMPI, undoLast,
   validScalette } from './extra.js';
@@ -1319,7 +1320,14 @@ function songRows(song, semitones, targetPc, minor) {
     return renderLine(line, semitones, targetPc, minor);
   };
   const lines = song.body.split('\n');
-  const rows = markRefrain(lines, lines.map(renderRow));
+  // Accordi su riga separata: si uniscono alle parole sottostanti. Il
+  // numero delle righe non cambia (serve al ritornello).
+  const shown = [...lines];
+  for (let i = 0; i + 1 < lines.length; i += 1) {
+    const merged = mergeChordLine(lines[i], lines[i + 1]);
+    if (merged !== null) { shown[i] = null; shown[i + 1] = merged; i += 1; }
+  }
+  const rows = markRefrain(lines, shown.map((line) => (line === null ? '' : renderRow(line))));
   // 🔁 Il ritornello scritto una volta sola si ripete dove si canta.
   const rit = ritFor(song);
   const body = rows.map((html, i) => {
@@ -1698,7 +1706,7 @@ function render() {
 }
 
 document.querySelector('#credits').textContent =
-  'Libro dei Canti v1.34.1 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
+  'Libro dei Canti v1.35.0 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
   + 'Canti tradizionali e di pubblico dominio; armonizzazioni per chitarra.';
 // --- Banca dati Locale/Online ---
 // Il modo Online si salva solo dopo un collegamento riuscito: se il

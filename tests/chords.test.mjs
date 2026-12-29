@@ -103,3 +103,12 @@ test('parentesi non-accordo: intro/fine, sequenze, annotazioni', () => {
     unwrapBracketAnnotations('[Fa]luce [BRIDGE: DO SOL]'),
     '[Fa]luce BRIDGE: [Do] [Sol]');
 });
+
+test('accordi su riga separata agganciati alle parole', async () => {
+  const { mergeChordLine } = await import('../js/chords.js');
+  assert.equal(mergeChordLine('Sol        Re', 'Mia roccia tu'), '[Sol]Mia roccia [Re]tu');
+  assert.equal(mergeChordLine('Do             Mi-', 'sei pace'), '[Do]sei pace  [Mim]');
+  assert.equal(mergeChordLine('Sol Do', ''), null);
+  assert.equal(mergeChordLine('Sol Do', 'Re La'), null);
+  assert.equal(mergeChordLine('FINE: Sol Do', 'testo qui'), null);
+});
