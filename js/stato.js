@@ -43,7 +43,7 @@ export function savePartChoice() {
 }
 export const RESTORE_KEYS = ['canti_imported', 'canti_edits', 'canti_favorites', 'canti_recent',
   'canti_font', 'canti_leading', 'canti_chord_hl', 'canti_custom_colors', 'canti_theme', 'canti_home_style', 'canti_notation',
-  'canti_rit', 'canti_hidden', 'canti_books_off', 'canti_nochords', 'canti_speed', ...SCALETTA_KEYS];
+  'canti_rit', 'canti_hidden', 'canti_books_off', 'canti_nochords', 'canti_speed', 'canti_speeds', ...SCALETTA_KEYS];
 export function saveScaletta() {
   localStorage.setItem('canti_scaletta', JSON.stringify(S.scaletta));
 }

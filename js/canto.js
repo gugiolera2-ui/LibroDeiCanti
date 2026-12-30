@@ -5,7 +5,7 @@ import { diagram } from './diagrammi.js';
 import { S } from './condivise.js';
 import { view, nextInScaletta, allSongs, state, esc } from './stato.js';
 import { toggleInScaletta } from './messa.js';
-import { ritTimes, openRitDialog, songRows } from './testo.js';
+import { ritTimes, openRitDialog, songRows, introChords } from './testo.js';
 import { leaveSong, keepAwake } from './navigazione.js';
 import { render } from './app.js';
 
@@ -161,7 +161,10 @@ function stopScroll() {
 function startScroll() {
   const pager = view.querySelector('#pager');
   if (!pager || S.scroller) return;
-  let speed = Math.min(10, Math.max(1, Number(localStorage.getItem('canti_speed')) || 3));
+  // La velocità si ricorda canto per canto; un canto nuovo parte dall'ultima usata.
+  const id = state.songId;
+  const speeds = JSON.parse(localStorage.getItem('canti_speeds') ?? '{}');
+  let speed = Math.min(10, Math.max(1, Number(speeds[id] ?? localStorage.getItem('canti_speed')) || 3));
   pager.classList.add('scrolling');
   pager.scrollTop = 0;
   const bar = document.createElement('div');
@@ -173,7 +176,10 @@ function startScroll() {
   // Prima il foglio sta fermo il tempo di cantare mezza schermata, poi
   // prende velocità piano: così le prime righe non scappano via.
   let waited = 0; let moving = 0; // waited: da 0 a 1; moving: ms di scorrimento
-  let intro = 8000; // ms in più, per suonare l'introduzione
+  // ms in più per l'introduzione: 2,5 s per accordo scritto (da 4 a 30 s),
+  // 8 s se il canto non ne riporta una.
+  const chords = introChords(allSongs().find((x) => x.id === id)?.body ?? '');
+  let intro = chords ? Math.min(30000, Math.max(4000, chords * 2500)) : 8000;
   const show = () => {
     const left = Math.ceil(intro / 1000 + (1 - waited) * pager.clientHeight / 2 / (speed * 5));
     const text = waited < 1 ? `⏳${left} · ${speed}` : String(speed);
@@ -186,6 +192,7 @@ function startScroll() {
     if (b.dataset.s === '0') { stopScroll(); return; }
     speed = Math.min(10, Math.max(1, speed + Number(b.dataset.s)));
     localStorage.setItem('canti_speed', String(speed));
+    localStorage.setItem('canti_speeds', JSON.stringify({ ...speeds, [id]: speed }));
     show();
   });
   document.body.append(bar);

@@ -8,6 +8,34 @@ import { state, esc } from './stato.js';
 import { render } from './app.js';
 
 
+// Quanti accordi ha l'introduzione scritta in cima al canto (0 se non c'è).
+export function introChords(body) {
+  const rows = []; // accordi per ogni riga di soli accordi in cima al canto
+  const word = String.raw`(?:introduzione|intro|int\.?)`;
+  const note = String.raw`(?:\(\s*(?:x\s*\d|\d\s*(?:v\.?|volte))\s*\))`;
+  const label = new RegExp(`^\\s*${word}\\s*${note}?\\s*[:\\-]?\\s*`, 'i');
+  let labelled = false;
+  let end = ''; // la riga che chiude il blocco: vuota, titolo o testo
+  for (const raw of String(body).split('\n')) {
+    let line = unwrapBracketAnnotations(raw);
+    if (label.test(line)) { labelled = true; line = line.replace(label, ''); }
+    if (!line.trim()) { if (rows.length && !label.test(raw)) break; continue; }
+    let count = 0;
+    if (line.includes('[')) {
+      const rest = line.replace(/\[[^\]]*\]/g, '').replace(new RegExp(note, 'gi'), '');
+      if (/^[\s(),.|+\-]*$/.test(rest)) count = line.match(/\[[^\]]*\]/g).length;
+    } else {
+      const free = transposeFreeChordLine(line, 0, 'it');
+      if (free?.every((x) => x.chord || !/\p{L}/u.test(x.text))) count = free.filter((x) => x.chord).length;
+    }
+    if (!count) { end = line; break; }
+    rows.push(count);
+  }
+  // Senza la scritta «Intro», gli accordi attaccati al testo sono quelli del verso.
+  if (!labelled && /\S/.test(end) && !/^\s*(rit|strofa|\d)/i.test(end)) return 0;
+  return rows.reduce((a, b) => a + b, 0);
+}
+
 function renderLine(rawLine, semitones, targetKeyPc, minor = false) {
   const line = unwrapBracketAnnotations(rawLine);
   // Accordi in testo libero (introduzioni, finali, righe di soli
