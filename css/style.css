@@ -508,3 +508,22 @@ dialog#settings { height: 92dvh; padding-top: 0; }
 /* Le parti della Messa nei preferiti, in caselle come nelle sezioni. */
 .home > .area-fav .fav-group .fav-group { border: 1px solid var(--border); border-radius: 14px;
   background: var(--card); margin: 0 0 9px; padding: 0 10px; }
+/* Scaletta: a colpo d'occhio cosa è scelto (verde) e cosa manca (tratteggio). */
+.slot-count { margin: 4px 0 8px; font-weight: 700; }
+.slot-part { font-size: .85rem; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; }
+.song-row.slot-done { border: 2px solid #5aa563; border-left-width: 9px;
+  display: grid; grid-template-columns: 1fr auto auto auto; column-gap: 0; }
+.song-row.slot-done .fav { padding-inline: 9px; }
+.slot-done .slot-part { color: #5aa563; }
+.slot-empty { align-items: center; text-align: left; border: 2px dashed #c9a44c; }
+.slot-empty .slot-part { color: #c9a44c; }
+.slot-add { font-size: 1.6rem; color: #c9a44c; }
+#suggest-list .part-head { display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  padding: 8px 10px; border: 2px dashed #c9a44c; border-radius: 10px; color: #c9a44c; }
+#suggest-list .part-head.done { border-style: solid; border-color: #5aa563; background: #2f6b3a; color: #fff; }
+#suggest-list .part-head small { font-weight: 400; white-space: nowrap; }
+#suggest-list .choice { align-items: center; }
+#suggest-list .pick { white-space: nowrap; flex: none; min-width: 6.2em; }
+#suggest-list .choice.chosen { border: 2px solid #5aa563; border-radius: 10px; padding: 6px 8px; }
+#suggest-list .choice.chosen .pick { background: #2f6b3a; border-color: #5aa563; color: #fff; }
+#suggest-list .other-head { margin: 8px 0 0; font-size: .9rem; }

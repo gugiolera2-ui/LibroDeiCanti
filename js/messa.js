@@ -50,20 +50,24 @@ export function scalettaRows(songs, day) {
   const parts = massParts(list);
   const empty = partsFor(day).filter((p) => !parts.includes(p.part));
   const free = (p) => `<button type="button" class="slot-empty" data-suggest="${esc(p.part)}">
-    <span>${esc(p.label)}</span><span>＋</span></button>`;
+    <span><span class="slot-part">${esc(p.label)}</span><br>da scegliere</span><span class="slot-add">＋</span></button>`;
   const rows = [];
   list.forEach((song, i) => {
     const at = PARTS.indexOf(parts[i]);
     while (empty.length && at !== -1 && PARTS.indexOf(empty[0].part) < at) rows.push(free(empty.shift()));
-    rows.push(`<button type="button" class="song-row" data-song="${esc(song.id)}">
-          <span><span class="muted">${esc(parts[i])}</span><br>
+    rows.push(`<button type="button" class="song-row slot-done" data-song="${esc(song.id)}">
+          <span><span class="slot-part">✓&nbsp;${esc(parts[i])}</span><br>
           <b>${esc(song.title)}</b></span>
           <span class="fav" data-scaletta-move="${esc(song.id)}" data-dir="-1" title="Sposta su">↑</span>
           <span class="fav" data-scaletta-move="${esc(song.id)}" data-dir="1" title="Sposta giù">↓</span>
           <span class="fav" data-scaletta-remove="${esc(song.id)}" title="Togli dalla scaletta">✕</span>
           </button>`);
   });
-  return [...rows, ...empty.map(free)].join('');
+  const count = list.length
+    ? `<p class="slot-count">✓ ${list.length} ${list.length === 1 ? 'canto scelto' : 'canti scelti'}${
+      empty.length ? ` · ${empty.length} ${empty.length === 1 ? 'parte' : 'parti'} da scegliere` : ''}</p>`
+    : '';
+  return [count, ...rows, ...empty.map(free)].join('');
 }
 
 // ---- ✨ Canti suggeriti per la domenica ----
@@ -79,6 +83,7 @@ export const dayBanner = (day) => `<p class="day-banner lit-${day.color}">${esc(
   <span class="muted">· colore ${day.color}</span></p>`;
 const suggestDialog = document.querySelector('#suggest-dialog');
 const shownMore = new Set();
+let onlyPart = null;
 function renderSuggestions() {
   const day = massDay();
   document.querySelector('#suggest-date').value = day.iso;
@@ -101,34 +106,45 @@ function renderSuggestions() {
   const all = allSongs();
   const chosen = S.scaletta.map((id) => all.find((x) => x.id === id)).filter(Boolean);
   const parts = massParts(chosen);
-  document.querySelector('#suggest-list').innerHTML = partsFor(day).map(({ part, label }) => {
+  const choice = (song, part, why) => {
+    const on = S.scaletta.includes(song.id);
+    return `<div class="saved-row choice${on ? ' chosen' : ''}">
+        <details><summary><b>${esc(song.title)}</b><br><span class="muted">${esc(why || song.author)}</span></summary>
+        <p class="preview">${esc(song.body.replace(/\[[^\]]*\]/g, '').slice(0, 280))}…</p></details>
+        <button type="button" class="btn pick" data-pick="${esc(song.id)}" data-for="${esc(part)}"
+          aria-label="${on ? 'Togli' : 'Aggiungi'} ${esc(song.title)}">${on ? '✓ Scelto' : '＋ Scegli'}</button></div>`;
+  };
+  const shown = partsFor(day).filter((p) => !onlyPart || p.part === onlyPart);
+  document.querySelector('#suggest-list').innerHTML = shown.map(({ part, label }) => {
     const found = rank(songs, { ...options, part });
     const max = shownMore.has(part) ? 12 : 3;
     const picked = chosen.filter((s, i) => parts[i] === part);
-    return `<h4 class="letter" data-part="${esc(part)}">${esc(label)}${picked.length
-      ? ` <span class="muted">✓ ${esc(picked.map((s) => s.title).join(', '))}</span>` : ''}</h4>
-      ${found.slice(0, max).map(({ song, why }) => `<div class="saved-row">
-        <details><summary><b>${esc(song.title)}</b><br><span class="muted">${esc(why || song.author)}</span></summary>
-        <p class="preview">${esc(song.body.replace(/\[[^\]]*\]/g, '').slice(0, 280))}…</p></details>
-        <button type="button" class="btn${S.scaletta.includes(song.id) ? ' active' : ''}" data-pick="${esc(song.id)}"
-          data-for="${esc(part)}" aria-label="${S.scaletta.includes(song.id) ? 'Togli' : 'Aggiungi'}">${S.scaletta.includes(song.id) ? '✓' : '＋'}</button></div>`).join('')
-        || '<p class="muted">Nessun canto adatto nei libri scelti.</p>'}
-      ${found.length > max && !shownMore.has(part)
+    // I canti già scelti stanno in cima; sotto, solo le altre proposte.
+    const others = found.filter(({ song }) => !picked.some((s) => s.id === song.id));
+    return `<h4 class="part-head${picked.length ? ' done' : ''}" data-part="${esc(part)}">
+        <span>${esc(label)}</span><small>${picked.length ? '✓ scelto' : 'da scegliere'}</small></h4>
+      ${picked.map((song) => choice(song, part)).join('')}
+      ${picked.length && others.length ? '<p class="muted other-head">Altre proposte</p>' : ''}
+      ${others.slice(0, max).map(({ song, why }) => choice(song, part, why)).join('')
+        || (picked.length ? '' : '<p class="muted">Nessun canto adatto nei libri scelti.</p>')}
+      ${others.length > max && !shownMore.has(part)
         ? `<button type="button" class="btn btn-mini" data-more="${esc(part)}">Altri</button>` : ''}`;
-  }).join('');
+  }).join('') + (onlyPart ? '<button type="button" class="btn" data-all-parts>Vedi tutte le parti</button>' : '');
 }
 function openSuggestions(part) {
   shownMore.clear();
+  onlyPart = part ?? null;
   renderSuggestions();
   suggestDialog.showModal();
-  const target = part && suggestDialog.querySelector(`[data-part="${part}"]`);
-  if (target) target.scrollIntoView({ block: 'start' });
-  else suggestDialog.scrollTop = 0;
+  suggestDialog.scrollTop = 0;
 }
 export function avviaMessa() {
   suggestDialog.addEventListener('click', (e) => {
     const pick = e.target.closest('[data-pick]');
     const more = e.target.closest('[data-more]');
+    if (e.target.closest('[data-all-parts]')) {
+      onlyPart = null; renderSuggestions(); suggestDialog.scrollTop = 0; return;
+    }
     if (!pick && !more) return;
     if (pick) toggleInScaletta(pick.dataset.pick, pick.dataset.for);
     else shownMore.add(more.dataset.more);
