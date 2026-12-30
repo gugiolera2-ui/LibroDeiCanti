@@ -109,7 +109,7 @@ avviaMessa();
 avviaCanto();
 avviaNavigazione();
 document.querySelector('#credits').textContent =
-  'Libro dei Canti v1.42.1 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
+  'Libro dei Canti v1.42.2 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
   + 'Canti tradizionali e di pubblico dominio; armonizzazioni per chitarra.';
 avviaBanca();
 if (!dbMode) document.querySelector('#db-choice')?.showModal();
