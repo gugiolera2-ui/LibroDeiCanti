@@ -724,7 +724,7 @@ function renderHome() {
   mount(`<div class="filters">
       <input id="search" type="search" placeholder="Cerca un canto…" value="${esc(state.query)}">
     </div><div class="home">
-    ${hiddenBooks().size ? `<p class="muted">📚 Libri filtrati: ${shown.length} canti su ${songs.length}, stelline comprese. Si cambia in ⚙️.</p>` : ''}
+    ${hiddenBooks().size ? `<p class="muted">📚 Filtro libri: ${shown.length} canti su ${songs.length} (⚙️)</p>` : ''}
     <h3 class="moment-title">⛪ Preparo la Messa</h3>
     <section class="area area-scaletta tile"><details class="fav-group"><summary>${homeTitle('list', 'Scaletta della celebrazione')} <span class="tag">${scaletta.length}</span></summary>
     ${dayBanner(massDay())}
@@ -1725,7 +1725,7 @@ function render() {
 }
 
 document.querySelector('#credits').textContent =
-  'Libro dei Canti v1.40.0 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
+  'Libro dei Canti v1.40.1 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
   + 'Canti tradizionali e di pubblico dominio; armonizzazioni per chitarra.';
 // --- Banca dati Locale/Online ---
 // Il modo Online si salva solo dopo un collegamento riuscito: se il
