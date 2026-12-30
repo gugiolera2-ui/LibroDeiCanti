@@ -456,3 +456,7 @@ body.chord-hl .song-body .chord:not(:empty) { background: var(--accent-soft);
   body.printing .print-page:last-child { break-after: auto; }
 }
 #letter-start[hidden] { display: none; }
+.set-group { border: 1px solid var(--border); border-radius: 12px; margin: 0 0 10px; padding: 0 12px; }
+.set-group summary { cursor: pointer; padding: 14px 0; font-weight: 600; font-size: 1.05rem; }
+.set-group[open] { padding-bottom: 12px; }
+.set-group[open] summary { color: var(--accent); }

@@ -17,11 +17,15 @@
 <main id="view"></main>
 <dialog id="settings">
   <h2>⚙️ Impostazioni</h2>
-  <h3>Notazione accordi</h3>
-  <div class="notation-toggle" role="group" aria-label="Notazione accordi">
-    <button type="button" id="notation-it" class="active">Do Re Mi</button>
-    <button type="button" id="notation-int">C D E</button>
+  <details class="set-group" name="settings">
+    <summary>🎨 Aspetto</summary>
+  <h3>Stile della home</h3>
+  <div class="controls">
+    <button type="button" class="btn" data-home-style="riquadri">▦ Riquadri</button>
+    <button type="button" class="btn" data-home-style="vetrate">▤ Vetrate</button>
   </div>
+  <h3>Tema</h3>
+  <div id="theme-swatches" class="theme-swatches"></div>
   <h3>Colori personalizzati</h3>
   <div class="color-rows">
     <label>Fondo <input type="color" id="color-bg" value="#000000"></label>
@@ -29,7 +33,29 @@
     <label>Accordi <input type="color" id="color-chord" value="#c28f2c"></label>
     <button type="button" class="btn" id="color-reset">Ripristina tema</button>
   </div>
-  <h3>Banca dati</h3>
+  </details>
+  <details class="set-group" name="settings">
+    <summary>🎸 Accordi e testo</summary>
+  <h3>Notazione accordi</h3>
+  <div class="notation-toggle" role="group" aria-label="Notazione accordi">
+    <button type="button" id="notation-it" class="active">Do Re Mi</button>
+    <button type="button" id="notation-int">C D E</button>
+  </div>
+  <h3>Canto</h3>
+  <div class="controls">
+    <button type="button" class="btn" id="font-down">A−</button>
+    <button type="button" class="btn" id="font-up">A+</button>
+    <button type="button" class="btn" id="reset-key">Tonalità originale</button>
+      </div>
+  </details>
+  <details class="set-group" name="settings">
+    <summary>📚 Libri visibili</summary>
+  <p class="muted">Scegli quali libri vedere in sezioni, elenchi e ricerca.
+    I canti con la stellina restano sempre visibili.</p>
+  <div id="books"></div>
+  </details>
+  <details class="set-group" name="settings">
+    <summary>☁️ Banca dati</summary>
   <p class="muted" id="db-status">Locale: tutto su questo telefono.</p>
   <div class="controls">
     <button type="button" class="btn" id="db-local">📱 Locale</button>
@@ -38,20 +64,9 @@
     <button type="button" class="btn" id="db-sync">🔄 Sincronizza ora</button>
     <button type="button" class="btn" id="db-disconnect">🔌 Scollega file</button>
   </div>
-  <h3>Libri d'origine</h3>
-  <p class="muted">Scegli quali libri vedere in sezioni, elenchi e ricerca.
-    I canti con la stellina restano sempre visibili.</p>
-  <div id="books"></div>
-  <h3>Canzonieri privati</h3>
-  <p class="muted">I pacchetti importati restano solo su questo telefono,
-    non vengono pubblicati.</p>
-  <div class="controls">
-    <label class="btn">📥 Importa canzoniere
-      <input type="file" id="import-pack" accept="application/json" hidden>
-    </label>
-    <button type="button" class="btn" id="remove-imported">Rimuovi importati</button>
-    <button type="button" class="btn" id="clear-stars">☆ Togli tutte le stelline</button>
-  </div>
+  </details>
+  <details class="set-group" name="settings">
+    <summary>💾 Salva, importa, ripristina</summary>
   <h3>Backup personale</h3>
   <p class="muted">Stelline, modifiche, scaletta, canti importati e
     preferenze vivono solo su questo telefono: esportali in un file
@@ -65,23 +80,20 @@
   <div class="controls">
     <button type="button" class="btn" id="undo-last">↩️ Annulla ultima cancellazione</button>
   </div>
-  <h3>Canto</h3>
+  <h3>Canzonieri privati</h3>
+  <p class="muted">I pacchetti importati restano solo su questo telefono,
+    non vengono pubblicati.</p>
   <div class="controls">
-    <button type="button" class="btn" id="font-down">A−</button>
-    <button type="button" class="btn" id="font-up">A+</button>
-    <button type="button" class="btn" id="reset-key">Tonalità originale</button>
-      </div>
-  <h3>Stampa</h3>
+    <label class="btn">📥 Importa canzoniere
+      <input type="file" id="import-pack" accept="application/json" hidden>
+    </label>
+    <button type="button" class="btn" id="remove-imported">Rimuovi importati</button>
+    <button type="button" class="btn" id="clear-stars">☆ Togli tutte le stelline</button>
+  </div>
+  </details>
   <div class="controls">
     <button type="button" class="btn" id="print-songs">🖨️ Stampa canti in PDF</button>
   </div>
-  <h3>Stile della home</h3>
-  <div class="controls">
-    <button type="button" class="btn" data-home-style="riquadri">▦ Riquadri</button>
-    <button type="button" class="btn" data-home-style="vetrate">▤ Vetrate</button>
-  </div>
-  <h3>Tema</h3>
-  <div id="theme-swatches" class="theme-swatches"></div>
   <form method="dialog"><button class="btn">Chiudi</button></form>
 </dialog>
 <footer>
