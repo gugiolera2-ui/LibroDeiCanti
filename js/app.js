@@ -438,6 +438,29 @@ document.querySelector('#restore-backup')?.addEventListener('change', async (e) 
   }
   e.target.value = '';
 });
+// File di smistamento: cambia solo la categoria di canti già presenti,
+// come «Modifica canto» (quindi online va anche nella banca dati).
+function applyCategories(list) {
+  const byId = new Map(allSongs().map((s) => [s.id, { ...s, ...songEdits[s.id] }]));
+  const found = list.filter((x) => typeof x?.category === 'string' && x.category
+    && byId.has(x.id) && (!x.ifTitle
+      || byId.get(x.id).title.toLowerCase().includes(x.ifTitle.toLowerCase())));
+  const todo = found.filter((x) => byId.get(x.id).category !== x.category);
+  if (!todo.length) {
+    alert(`Nessuna categoria da cambiare (${found.length} canti già a posto).`);
+    return;
+  }
+  if (!confirm(`Cambiare la categoria di ${todo.length} canti?`
+    + (dbMode === 'online' ? '\nLa banca dati è online: cambia anche su Drive, per tutti.'
+      : '\nSei in Locale: cambia solo su questo telefono.'))) return;
+  for (const { id, category } of todo) {
+    songEdits[id] = { ...songEdits[id], category };
+    queueShared('edit', { songId: id, patch: { category }, base: dbEntries.length });
+  }
+  localStorage.setItem('canti_edits', JSON.stringify(songEdits));
+  render();
+  alert(`Categoria cambiata a ${todo.length} canti.`);
+}
 // Importa canzoniere privato (file JSON consegnato da Muse).
 document.querySelector('#import-pack')?.addEventListener('change', async (e) => {
   const file = e.target.files[0];
@@ -450,6 +473,9 @@ document.querySelector('#import-pack')?.addEventListener('change', async (e) => 
     if (backup) { restoreBackup(backup); e.target.value = ''; return; }
     const songs = Array.isArray(pack) ? pack : pack.songs;
     if (!Array.isArray(songs)) throw new Error('formato');
+    if (Array.isArray(pack.categories)) {
+      applyCategories(pack.categories); e.target.value = ''; return;
+    }
     const known = new Set(importedSongs.map((x) => x.id));
     let added = 0;
     for (const song of songs) {
@@ -558,7 +584,7 @@ document.querySelector('#print-songs').addEventListener('click', () => {
 });
 
 const LITURGICAL_ORDER = ['Ingresso','Atto penitenziale','Gloria','Salmi',
-  'Acclamazione al Vangelo','Offertorio','Santo','Dossologia','Padre nostro',
+  'Acclamazione al Vangelo','Offertorio','Santo','Mistero della fede','Dossologia','Padre nostro',
   'Scambio della pace','Agnello di Dio','Comunione','Finale',
   'Canti a Maria','Avvento e Natale','Quaresima e Pasqua','Ordinario',
   'Matrimonio','Canti per bambini'];
@@ -1720,7 +1746,7 @@ function render() {
 }
 
 document.querySelector('#credits').textContent =
-  'Libro dei Canti v1.36.0 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
+  'Libro dei Canti v1.37.0 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
   + 'Canti tradizionali e di pubblico dominio; armonizzazioni per chitarra.';
 // --- Banca dati Locale/Online ---
 // Il modo Online si salva solo dopo un collegamento riuscito: se il
