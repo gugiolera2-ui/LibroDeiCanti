@@ -237,11 +237,6 @@ view.addEventListener('click', (e) => {
   }
 });
 document.addEventListener('click', (e) => {
-  const sectionBtn = e.target.closest('[data-section]');
-  if (sectionBtn) {
-    state.category = sectionBtn.dataset.section;
-    state.view = 'list'; renderList(); return;
-  }
   const favStar = e.target.closest('[data-fav]');
   if (favStar) {
     e.stopPropagation(); toggleFavorite(favStar.dataset.fav); render(); return;
@@ -554,19 +549,6 @@ document.querySelector('#remove-imported')?.addEventListener('click', () => {
     document.querySelector('#settings').close();
     offerUndo('Canti importati rimossi');
   }
-});
-const setFontGlobal = (delta) => {
-  state.fontScale = Math.max(.8, Math.min(2, state.fontScale + delta));
-  localStorage.setItem('canti_font', String(state.fontScale));
-  render();
-};
-document.querySelector('#font-down').addEventListener('click', () => setFontGlobal(-.1));
-document.querySelector('#font-up').addEventListener('click', () => setFontGlobal(.1));
-document.querySelector('#reset-key').addEventListener('click', () => {
-  state.transpose = 0;
-  if (state.songId) { delete transposeMemory[state.songId];
-    localStorage.setItem('canti_transpose', JSON.stringify(transposeMemory)); }
-  render();
 });
 // Un foglio di stampa: titolo, tonalità (quella scelta per il canto) e testo.
 function printSheet(song) {
@@ -1100,11 +1082,7 @@ function renderList() {
     ${results.map((song, i) => `${!query && (i === 0
         || norm(results[i - 1].title)[0] !== norm(song.title)[0])
         ? `<h4 class="letter">${esc(norm(song.title)[0].toUpperCase())}</h4>` : ''}
-      <button type="button" class="song-row" data-song="${esc(song.id)}">
-        <span><b>${esc(song.title)}</b><br>
-          <span class="muted">${esc(song.category)} · ${esc(song.author)}</span></span>
-        <span class="fav" data-fav="${esc(song.id)}" title="Preferito">${favorites.has(song.id) ? '⭐' : '☆'}</span><span class="tag">${esc(keyName(keyPc(song.key), isMinorKey(song.key), state.notation))}</span>
-      </button>`).join('')
+      ${songRow(song)}`).join('')
       || '<p class="muted">Nessun canto trovato.</p>'}`);
     view.querySelector('#go-home')?.addEventListener('click', () => {
     if (history.state?.screen === 'list') history.back(); else showHome();
@@ -1438,6 +1416,7 @@ function renderSong(song) {
         <button type="button" class="btn" id="lh-minus" aria-label="Righe più vicine">−</button>
         <button type="button" class="btn" id="lh-plus" aria-label="Righe più distanti">+</button></div>
       <button type="button" class="btn${state.chordHl ? ' active' : ''}" id="chord-hl" aria-pressed="${state.chordHl}">🖍️ Evidenzia accordi</button>
+      <button type="button" class="btn" id="reset-key"${state.transpose ? '' : ' disabled'}>🎼 Tonalità originale</button>
       <button type="button" class="btn" id="edit-song">✏️ Modifica canto</button>
     </div>`;
   keepChordsWithText(view.querySelector('#song-body'));
@@ -1471,6 +1450,11 @@ function renderSong(song) {
     transposeMemory[song.id] = state.transpose;
     localStorage.setItem('canti_transpose', JSON.stringify(transposeMemory));
     render(); });
+  on('#reset-key', () => {
+    state.transpose = 0; delete transposeMemory[song.id];
+    localStorage.setItem('canti_transpose', JSON.stringify(transposeMemory));
+    render();
+  });
   on('#fit-page', () => fitToPage());
   on('#font-minus', () => { state.fontScale = Math.max(.6, state.fontScale - .1);
     localStorage.setItem('canti_font', state.fontScale); render(); });
@@ -1746,7 +1730,7 @@ function render() {
 }
 
 document.querySelector('#credits').textContent =
-  'Libro dei Canti v1.38.0 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
+  'Libro dei Canti v1.39.0 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
   + 'Canti tradizionali e di pubblico dominio; armonizzazioni per chitarra.';
 // --- Banca dati Locale/Online ---
 // Il modo Online si salva solo dopo un collegamento riuscito: se il
