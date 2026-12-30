@@ -460,3 +460,6 @@ body.chord-hl .song-body .chord:not(:empty) { background: var(--accent-soft);
 .set-group summary { cursor: pointer; padding: 14px 0; font-weight: 600; font-size: 1.05rem; }
 .set-group[open] { padding-bottom: 12px; }
 .set-group[open] summary { color: var(--accent); }
+.home > .moment-title { margin: 8px 0 -2px; font-size: 1.05rem; color: var(--accent);
+  border-bottom: 2px solid #c9a44c; padding-bottom: 4px; }
+.home > .area-sections.tile { grid-column: 1 / -1; }

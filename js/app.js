@@ -724,9 +724,8 @@ function renderHome() {
   mount(`<div class="filters">
       <input id="search" type="search" placeholder="Cerca un canto…" value="${esc(state.query)}">
     </div><div class="home">
-    ${recent.length ? `<section class="area area-recent"><details class="fav-group"><summary>${homeTitle('recent', 'Ultimi aperti')} <span class="tag">${recent.length}</span></summary>
-      ${recent.map((id) => songs.find((x) => x.id === id)).filter(Boolean).map(songRow).join('')}</details></section>` : ''}
     ${hiddenBooks().size ? `<p class="muted">📚 Libri filtrati: ${shown.length} canti su ${songs.length}, stelline comprese. Si cambia in ⚙️.</p>` : ''}
+    <h3 class="moment-title">⛪ Preparo la Messa</h3>
     <section class="area area-scaletta tile"><details class="fav-group"><summary>${homeTitle('list', 'Scaletta della celebrazione')} <span class="tag">${scaletta.length}</span></summary>
     ${dayBanner(massDay())}
     <button type="button" class="btn" id="suggest-open">✨ Suggerisci i canti</button>
@@ -746,8 +745,9 @@ function renderHome() {
     <section class="area area-fav tile"><details class="fav-group"><summary>${homeTitle('star', 'Preferiti per parte della Messa')} <span class="tag">${favs.length}</span></summary>
       ${favs.length ? groups.map(([cat, list]) => `<details class="fav-group"><summary>${esc(cat)} <span class="tag">${list.length}</span></summary>${list.map(songRow).join('')}</details>`).join('')
       : '<p class="muted">Metti una stellina ☆ ai canti che usi: qui li ritrovi raggruppati per parte della Messa.</p>'}</details></section>
-    <section class="area area-tempo tile"><details class="fav-group"><summary>${homeTitle('candle', 'Tempo liturgico')}</summary><div class="controls">
-    ${TEMPI.map((t) => `<button type="button" class="btn" data-tempo="${t}">${t}</button>`).join('')}</div></details></section>
+    <h3 class="moment-title">🎸 Cerco e suono</h3>
+    ${recent.length ? `<section class="area area-recent"><details class="fav-group"><summary>${homeTitle('recent', 'Ultimi aperti')} <span class="tag">${recent.length}</span></summary>
+      ${recent.map((id) => songs.find((x) => x.id === id)).filter(Boolean).map(songRow).join('')}</details></section>` : ''}
     <section class="area area-sections tile"><details class="fav-group"><summary>${homeTitle('book', 'Sezioni')} <span class="tag">${sections.length}</span></summary>
     ${sections.map(([c, n]) => `<button type="button" class="song-row" data-section="${esc(c)}">
       <span><b>${esc(c)}</b></span><span class="tag">${n}</span></button>`).join('')}</details></section>
@@ -760,11 +760,6 @@ function renderHome() {
   view.querySelectorAll('[data-section]').forEach((b) =>
     b.addEventListener('click', () => {
       enterList(); state.category = b.dataset.section; renderList(); window.scrollTo(0, 0);
-    }));
-  view.querySelectorAll('[data-tempo]').forEach((b) =>
-    b.addEventListener('click', () => {
-      enterList(); state.category = 'all'; state.tempo = b.dataset.tempo;
-      renderList(); window.scrollTo(0, 0);
     }));
   wireScalette();
   wireRows(renderHome);
@@ -1730,7 +1725,7 @@ function render() {
 }
 
 document.querySelector('#credits').textContent =
-  'Libro dei Canti v1.39.0 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
+  'Libro dei Canti v1.40.0 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
   + 'Canti tradizionali e di pubblico dominio; armonizzazioni per chitarra.';
 // --- Banca dati Locale/Online ---
 // Il modo Online si salva solo dopo un collegamento riuscito: se il
