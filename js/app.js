@@ -558,17 +558,23 @@ document.querySelector('#print-songs').addEventListener('click', () => {
 });
 
 const LITURGICAL_ORDER = ['Ingresso','Atto penitenziale','Gloria','Salmi',
-  'Acclamazione al Vangelo','Offertorio','Dossologia','Santo',
+  'Acclamazione al Vangelo','Offertorio','Santo','Dossologia','Padre nostro',
   'Scambio della pace','Agnello di Dio','Comunione','Finale',
   'Canti a Maria','Avvento e Natale','Quaresima e Pasqua','Ordinario',
   'Matrimonio','Canti per bambini'];
-const GENERIC = new Set(['Canti vari','Canti per la liturgia']);
+// I contenitori senza una parte precisa valgono tutti «Canti vari», che
+// sparisce se il canto ha già un'altra categoria. I dati non cambiano.
+const GENERIC = new Set(['canti vari', 'canti per la liturgia', 'altri']);
+const SAME_AS = { avvento: 'Avvento e Natale', natale: 'Avvento e Natale',
+  pasqua: 'Quaresima e Pasqua', mariani: 'Canti a Maria' };
 function cats(song) {
-  return String(song.category ?? '').split(',')
-    .map((c) => c.trim() === 'Avvento' ? 'Avvento e Natale' : c.trim())
-    .map((c) => LITURGICAL_ORDER.find(
-      (k) => k.toLowerCase() === c.toLowerCase()) ?? c)
-    .filter(Boolean);
+  const list = [...new Set(String(song.category ?? '').split(',')
+    .map((c) => c.trim()).filter(Boolean)
+    .map((c) => GENERIC.has(c.toLowerCase()) ? 'Canti vari'
+      : SAME_AS[c.toLowerCase()]
+        ?? LITURGICAL_ORDER.find((k) => k.toLowerCase() === c.toLowerCase()) ?? c))];
+  const precise = list.filter((c) => c !== 'Canti vari');
+  return precise.length ? precise : list;
 }
 // 📚 Libri d'origine: si sceglie quali mostrare (su questo dispositivo).
 // I canti con la stellina restano sempre visibili, di qualunque libro.
@@ -701,9 +707,9 @@ function renderHome() {
     counts.set(c, (counts.get(c) ?? 0) + 1);
   }
   const sections = [...counts.entries()].sort((a, b) => {
-    const ia = LITURGICAL_ORDER.indexOf(a[0]);
-    const ib = LITURGICAL_ORDER.indexOf(b[0]);
-    return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib) || a[0].localeCompare(b[0]);
+    const rank = (c) => c === 'Canti vari' ? 100
+      : LITURGICAL_ORDER.includes(c) ? LITURGICAL_ORDER.indexOf(c) : 99;
+    return rank(a[0]) - rank(b[0]) || a[0].localeCompare(b[0]);
   });
   // La casella sta fuori da .home, come nell'elenco: mount() la lascia al
   // suo posto e la tastiera non si chiude alla prima lettera.
@@ -1714,7 +1720,7 @@ function render() {
 }
 
 document.querySelector('#credits').textContent =
-  'Libro dei Canti v1.35.2 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
+  'Libro dei Canti v1.36.0 · © 2026 Antonio Zuccolo · Licenza GPL-3.0 · '
   + 'Canti tradizionali e di pubblico dominio; armonizzazioni per chitarra.';
 // --- Banca dati Locale/Online ---
 // Il modo Online si salva solo dopo un collegamento riuscito: se il
