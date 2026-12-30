@@ -83,6 +83,7 @@ const HOME_ICONS = {
   star: '<path d="m12 3.8 2.5 5.2 5.7.7-4.2 3.9 1.1 5.6-5.1-2.8-5.1 2.8L8 13.6 3.8 9.7l5.7-.7z"/>',
   candle: '<path d="M12 3c2 2.200 2.3 4.300 0 5.500-2.300-1.200-2-3.300 0-5.500z"/><path d="M9 11.500h6V20H9zM6.500 20h11"/>',
   book: '<path d="M12 6.500C10 5 7 4.700 4 5.300V18c3-.6 6-.3 8 1.200 2-1.500 5-1.8 8-1.200V5.300c-3-.6-6-.3-8 1.200zM12 6.500v12.700"/>',
+  search: '<circle cx="10.500" cy="10.500" r="6.500"/><path d="m15.500 15.500 5 5"/>',
   note: '<path d="M9 17.500V6l10-2v11.500"/><circle cx="6.500" cy="17.500" r="2.500"/><circle cx="16.500" cy="15.500" r="2.500"/>',
 };
 const homeTitle = (icon, label) => `<span class="home-title"><span class="home-icon" aria-hidden="true"><svg viewBox="0 0 24 24">${HOME_ICONS[icon]}</svg></span>${label}</span>`;
@@ -113,6 +114,7 @@ export function renderHome() {
   // suo posto e la tastiera non si chiude alla prima lettera.
   mount(`<div class="filters">
       <input id="search" type="search" placeholder="Cerca un canto…" value="${esc(state.query)}">
+      <span class="home-icon search-icon" aria-hidden="true"><svg viewBox="0 0 24 24">${HOME_ICONS.search}</svg></span>
     </div><div class="home">
     ${hiddenBooks().size ? `<p class="muted">📚 Filtro libri: ${shown.length} canti su ${songs.length} (⚙️)</p>` : ''}
     <h3 class="moment-title">⛪ Preparo la Messa</h3>
