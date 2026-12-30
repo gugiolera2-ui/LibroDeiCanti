@@ -21,6 +21,16 @@ export function avviaAspetto() {
     el.addEventListener('click', () => setTheme(el.dataset.theme)));
   document.querySelector('#settings-open').addEventListener('click', () =>
   { renderBooks(); document.querySelector('#settings').showModal(); });
+  const tabs = document.querySelectorAll('[data-set-tab]');
+  const groups = document.querySelectorAll('#settings .set-group');
+  tabs.forEach((tab, i) => tab.addEventListener('click', () => {
+    groups.forEach((g, n) => { g.open = n === i; });
+    tabs.forEach((t) => {
+      t.classList.toggle('active', t === tab);
+      t.toggleAttribute('aria-current', t === tab);
+    });
+    document.querySelector('#settings').scrollTop = 0;
+  }));
   setTheme(state.theme, true);
   setHomeStyle(localStorage.getItem('canti_home_style'));
   document.querySelectorAll('[data-home-style]').forEach((b) =>

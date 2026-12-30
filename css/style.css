@@ -456,10 +456,17 @@ body.chord-hl .song-body .chord:not(:empty) { background: var(--accent-soft);
   body.printing .print-page:last-child { break-after: auto; }
 }
 #letter-start[hidden] { display: none; }
-.set-group { border: 1px solid var(--border); border-radius: 12px; margin: 0 0 10px; padding: 0 12px; }
-.set-group summary { cursor: pointer; padding: 14px 0; font-weight: 600; font-size: 1.05rem; }
-.set-group[open] { padding-bottom: 12px; }
-.set-group[open] summary { color: var(--accent); }
+/* Impostazioni: barra fissa con le icone, sotto la sezione scelta. */
+dialog#settings { height: 92dvh; padding-top: 0; }
+.set-bar { position: sticky; top: 0; z-index: 2; display: grid; grid-template-columns: repeat(6, 1fr);
+  gap: 2px; background: var(--card); border-bottom: 2px solid #c9a44c; padding: 8px 0 6px; margin-bottom: 8px; }
+.set-bar button { font: inherit; background: none; border: 2px solid transparent; border-radius: 12px;
+  color: var(--muted); cursor: pointer; padding: 4px 0; display: flex; flex-direction: column;
+  align-items: center; gap: 2px; min-width: 0; }
+.set-bar b { font-size: 1.7rem; line-height: 1.2; font-weight: 400; }
+.set-bar span { font-size: .62rem; line-height: 1.15; }
+.set-bar button.active { border-color: #c9a44c; color: var(--accent); font-weight: 700; }
+.set-group summary { display: none; }
 .home > .moment-title { margin: 2px 0 -2px; font-size: 1.05rem; color: var(--accent);
   border-bottom: 2px solid #c9a44c; padding-bottom: 4px; }
 .home > .area-sections.tile { grid-column: 1 / -1; }
