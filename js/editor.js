@@ -7,6 +7,24 @@ import { LITURGICAL_ORDER } from './libri.js';
 import { render } from './app.js';
 import { dbEntries, queueShared } from './banca.js';
 
+// Lo stesso dialogo serve a modificare un canto e a scriverne uno nuovo.
+let isNew = false;
+function setEditorMode(nuovo) {
+  isNew = nuovo;
+  document.querySelector('#edit-heading').textContent =
+    nuovo ? '➕ Nuovo canto' : '✏️ Modifica canto';
+  document.querySelector('#new-help').hidden = !nuovo;
+  document.querySelector('#edit-help').hidden = nuovo;
+  document.querySelector('#edit-hide').hidden = nuovo;
+  document.querySelector('#edit-reset').hidden = nuovo;
+  document.querySelector('#edit-save').textContent =
+    nuovo ? '💾 Salva canto' : '💾 Salva modifica';
+  document.querySelector('#category-list').innerHTML =
+    [...LITURGICAL_ORDER, 'Canti vari'].map((c) =>
+      `<option value="${esc(c)}">`).join('');
+  document.querySelector('#edit-errors').textContent = '';
+}
+
 // --- Editor canti con validazione ---
 const editDialog = document.querySelector('#edit-dialog');
 function validateSong(title, key, body) {
@@ -31,19 +49,58 @@ export function openEditor() {
   if (!song) return;
   document.querySelector('#edit-title').value = song.title;
   document.querySelector('#edit-category').value = song.category;
-  document.querySelector('#category-list').innerHTML =
-    [...LITURGICAL_ORDER, 'Canti vari'].map((c) =>
-      `<option value="${esc(c)}">`).join('');
+  setEditorMode(false);
   document.querySelector('#edit-key').value = song.key;
   document.querySelector('#edit-body').value = song.body;
-  document.querySelector('#edit-errors').textContent = '';
   editDialog.showModal();
 }
+export function openNewSong() {
+  setEditorMode(true);
+  for (const f of ['title', 'category', 'key', 'body']) {
+    document.querySelector(`#edit-${f}`).value = '';
+  }
+  document.querySelector('#settings').close();
+  editDialog.showModal();
+}
+// Se la tonalità è lasciata vuota si prende il primo accordo del testo.
+function firstChord(body) {
+  for (const line of body.split('\n')) {
+    const bracket = line.match(/\[([^\]]+)\]/);
+    if (bracket && parseChord(bracket[1])) return bracket[1];
+    const words = line.trim().split(/\s+/);
+    if (words[0] && words.every((w) => parseChord(w))) return words[0];
+  }
+  return '';
+}
+function saveNewSong(title, category, key, body) {
+  const same = allSongs().find((x) =>
+    x.title.trim().toLowerCase() === title.trim().toLowerCase());
+  if (same && !confirm(`Esiste già «${same.title}». Salvare comunque un altro canto con lo stesso titolo?`)) return;
+  const song = { id: `nuovo-${Date.now().toString(36)}`, title: title.trim(),
+    author: '', category: category.trim() || 'Canti vari', key: key.trim(),
+    body: body.replace(/\r\n?/g, '\n') };
+  S.importedSongs.push(song);
+  localStorage.setItem('canti_imported', JSON.stringify(S.importedSongs));
+  queueShared('add-song', { song: { ...song } });
+  editDialog.close();
+  state.returnTo = { view: 'home', category: state.category, query: '',
+    scroll: 0, open: [] };
+  state.songId = song.id; state.transpose = 0;
+  history.pushState({ screen: 'song' }, '');
+  render();
+  window.scrollTo(0, 0);
+}
 export function avviaEditor() {
+  document.querySelector('#new-song').addEventListener('click', openNewSong);
+  const keyValue = () => {
+    const key = document.querySelector('#edit-key').value;
+    return isNew && !key.trim()
+      ? firstChord(document.querySelector('#edit-body').value) : key;
+  };
   document.querySelector('#edit-validate').addEventListener('click', () => {
     const errors = validateSong(
       document.querySelector('#edit-title').value,
-      document.querySelector('#edit-key').value,
+      keyValue(),
       document.querySelector('#edit-body').value);
     document.querySelector('#edit-errors').textContent =
       errors.length ? '⚠️ ' + errors.join(' ') : '✓ Tutto valido: accordi riconosciuti, parentesi bilanciate.';
@@ -57,13 +114,14 @@ export function avviaEditor() {
   document.querySelector('#edit-save').addEventListener('click', () => {
     const title = document.querySelector('#edit-title').value;
     const category = document.querySelector('#edit-category').value;
-    const key = document.querySelector('#edit-key').value;
+    const key = keyValue();
     const body = document.querySelector('#edit-body').value;
     const errors = validateSong(title, key, body);
     if (errors.length) {
       document.querySelector('#edit-errors').textContent = '⚠️ ' + errors.join(' ');
       return;
     }
+    if (isNew) { saveNewSong(title, category, key, body); return; }
     const current = allSongs().find((x) => x.id === state.songId);
     const lines = (v) => String(v ?? '').replace(/\r\n?/g, '\n');
     const patch = Object.fromEntries(Object.entries({ title, category, key, body })

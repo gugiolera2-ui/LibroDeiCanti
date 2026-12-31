@@ -5,6 +5,7 @@ import {
   backupCounts, buildBackup, migrateAliases, parseBackup,
 } from './backup.js';
 import { offerUndo, snapshot } from './extra.js';
+import { SONGS } from './songs.js';
 import { newEntry } from './drive.js';
 import { deriveFavorites } from './sync.js';
 import { S } from './condivise.js';
@@ -18,7 +19,7 @@ import { hiddenBooks } from './libri.js';
 import { allRits, songRows } from './testo.js';
 import { render } from './app.js';
 import {
-  dbMode, dbEntries, dbOutbox, authorName, saveDbState, queueShared,
+  dbMode, dbFileId, dbEntries, dbOutbox, authorName, saveDbState, queueShared,
   syncOnline,
 } from './banca.js';
 
@@ -91,6 +92,21 @@ function restoreBackup(backup) {
   offerUndo('Backup ripristinato');
   return true;
 }
+// Pochi canti nuovi con la banca dati online: si può metterli in quella
+// condivisa. I canzonieri interi restano sul telefono.
+function shareImported(songs) {
+  if (dbMode !== 'online' || !dbFileId || songs.length > 10) return;
+  const publicIds = new Set(SONGS.map((s) => s.id));
+  const todo = songs.filter((s) => !publicIds.has(s.id));
+  if (!todo.length || !confirm('Aggiungere anche alla banca dati su Drive?\n\n'
+    + todo.map((s) => `• ${s.title}`).join('\n')
+    + '\n\nLo vedrà anche chi condivide la banca dati.')) return;
+  for (const s of todo) {
+    queueShared('add-song', { song: { id: s.id, title: s.title,
+      author: String(s.author ?? ''), category: String(s.category ?? 'Canti vari'),
+      key: String(s.key ?? ''), body: s.body } });
+  }
+}
 export function avviaSalvataggi() {
   document.querySelector('#export-backup')?.addEventListener('click', () => {
     const blob = new Blob([JSON.stringify(currentBackup())],
@@ -130,9 +146,10 @@ export function avviaSalvataggi() {
       }
       const known = new Set(S.importedSongs.map((x) => x.id));
       let added = 0;
+      const fresh = [];
       for (const song of songs) {
         if (typeof song?.id === 'string' && typeof song?.title === 'string' && typeof song?.body === 'string' && song.id && song.title && song.body && !known.has(song.id)) {
-          S.importedSongs.push(song); known.add(song.id); added += 1;
+          S.importedSongs.push(song); known.add(song.id); added += 1; fresh.push(song);
         }
       }
       localStorage.setItem('canti_imported', JSON.stringify(S.importedSongs));
@@ -165,6 +182,7 @@ export function avviaSalvataggi() {
       alert(`Canzoniere importato: ${added} canti aggiunti, ` +
         `${S.importedSongs.length} importati in totale su questo telefono.` +
         migrationNote);
+      shareImported(fresh);
       render();
     } catch {
       alert('File non valido: serve un pacchetto canzoniere .json.');

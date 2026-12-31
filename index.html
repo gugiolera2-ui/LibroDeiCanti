@@ -83,9 +83,11 @@
     <button type="button" class="btn" id="undo-last">↩️ Annulla ultima cancellazione</button>
   </div>
   <h3>Canzonieri privati</h3>
-  <p class="muted">I pacchetti importati restano solo su questo telefono,
-    non vengono pubblicati.</p>
+  <p class="muted">I pacchetti importati restano solo su questo telefono.
+    Con la banca dati online, fino a 10 canti nuovi puoi aggiungerli anche
+    a quella condivisa.</p>
   <div class="controls">
+    <button type="button" class="btn" id="new-song">➕ Nuovo canto</button>
     <label class="btn">📥 Importa canzoniere
       <input type="file" id="import-pack" accept="application/json" hidden>
     </label>
@@ -126,8 +128,12 @@
   <p class="muted"></p>
 </dialog>
 <dialog id="edit-dialog">
-  <h3>✏️ Modifica canto</h3>
-  <p class="muted">Gli accordi vanno tra parentesi quadre, agganciati alla
+  <h3 id="edit-heading">✏️ Modifica canto</h3>
+  <p class="muted" id="new-help" hidden>Scrivi o incolla il testo, con gli
+    accordi sulla riga sopra le parole (es. Do Sol La-) o tra parentesi
+    quadre (es. [Do]Signore). Con la banca dati online il canto va anche su
+    Drive, per chi la condivide.</p>
+  <p class="muted" id="edit-help">Gli accordi vanno tra parentesi quadre, agganciati alla
     sillaba: es. [Do]Signore, [Sol]pietà. La modifica resta su questo
     telefono, come una nota a mano sul libretto.</p>
   <label>Titolo <input id="edit-title" type="text"></label>

@@ -527,3 +527,15 @@ dialog#settings { height: 92dvh; padding-top: 0; }
 #suggest-list .choice.chosen { border: 2px solid #5aa563; border-radius: 10px; padding: 6px 8px; }
 #suggest-list .choice.chosen .pick { background: #2f6b3a; border-color: #5aa563; color: #fff; }
 #suggest-list .other-head { margin: 8px 0 0; font-size: .9rem; }
+
+/* Scheda di modifica e nuovo canto: un campo per riga, a tutta larghezza. */
+#edit-dialog { box-sizing: border-box; width: min(94vw, 640px);
+  background: var(--card); color: var(--text); border: 1px solid var(--border);
+  border-radius: 14px; padding: 18px; max-height: 92dvh; overflow-y: auto; }
+#edit-dialog::backdrop { background: rgba(0,0,0,.55); }
+#edit-dialog label { display: block; margin: 0 0 12px; font-weight: 700; }
+#edit-dialog input, #edit-dialog textarea { box-sizing: border-box; display: block;
+  width: 100%; margin-top: 4px; padding: 9px 10px; font: inherit; font-weight: 400;
+  border: 1px solid var(--border); border-radius: 8px;
+  background: var(--bg); color: var(--text); }
+#edit-dialog textarea { font-family: monospace; font-size: 14px; white-space: pre; }
