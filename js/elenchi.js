@@ -1,6 +1,6 @@
 // Home ed elenco dei canti.
 import { isMinorKey, keyName, keyPc } from './chords.js';
-import { almost, inTempo, itDate, TEMPI } from './extra.js';
+import { fold, score, inTempo, itDate, TEMPI } from './extra.js';
 import { S } from './condivise.js';
 import { view, allSongs, state, esc } from './stato.js';
 import { LITURGICAL_ORDER, cats, hiddenBooks, shownSongs } from './libri.js';
@@ -161,34 +161,12 @@ export function renderList() {
   document.body.classList.remove('song-open');
   keepAwake();
   const categories = [...new Set(shownSongs().flatMap(cats))].sort();
-  const norm = (t) => t.toLowerCase().normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '').replace(/['’]/g, ' ');
-  // Accordi e punteggiatura via: «terr[Sol]a, silenziosa» si trova
-  // scrivendo «terra silenziosa».
-  const fold = (t) => norm(t.replace(/\[[^\]]*\]/g, '')).replace(/j/g, 'i')
-    .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
   const query = fold(state.query).trim();
   const inCat = (song) => (state.tempo === 'all' || inTempo(song, state.tempo))
     && (state.category === 'all' || (state.category === '⭐ Preferiti'
       ? S.favorites.has(song.id) : cats(song).includes(state.category)));
-  const score = (song) => {
-    if (!query) return 1;
-    const title = fold(song.title);
-    if (title.includes(query)) return 3;
-    if (query.split(/\s+/).every((w) => title.includes(w))) return 2;
-    const body = fold(song.body);
-    if (body.includes(query)) return 1;
-    // Ricordo impreciso: tutte le parole, anche non di fila.
-    const words = query.split(' ').filter((w) => w.length > 2);
-    const all = new Set(body.split(' '));
-    if (words.length > 1 && words.every((w) => all.has(w))) return .5;
-    // Refusi: «aleluia», «eucarestia». Sempre in coda ai risultati esatti.
-    if (query.length < 4) return 0;
-    if (almost(query, new Set(title.split(' ')))) return .4;
-    return almost(query, all) ? .3 : 0;
-  };
   const results = shownSongs().filter(inCat)
-    .map((song) => [score(song), song]).filter(([n]) => n > 0)
+    .map((song) => [score(song, query), song]).filter(([n]) => n > 0)
     .sort((a, b) => b[0] - a[0] || a[1].title.localeCompare(b[1].title))
     .map(([, song]) => song);
   mount(`

@@ -1,7 +1,7 @@
 // Scaletta della Messa, suggerimenti e condivisione.
 import { isMinorKey, keyName, keyPc } from './chords.js';
 import {
-  hash, inTempo, itDate, offerUndo, shareText, snapshot, TEMPI, undoLast,
+  fold, hash, inTempo, score, itDate, offerUndo, shareText, snapshot, TEMPI, undoLast,
 } from './extra.js';
 import {
   PARTS, liturgicalDay, nextCelebration, partsFor, rank,
@@ -83,6 +83,9 @@ export const dayBanner = (day) => `<p class="day-banner lit-${day.color}">${esc(
   <span class="muted">· colore ${day.color}</span></p>`;
 const suggestDialog = document.querySelector('#suggest-dialog');
 const shownMore = new Set();
+// Testo cercato in ogni parte, e come disegnarne i risultati.
+const searches = new Map();
+let searchRows = () => '';
 let onlyPart = null;
 function renderSuggestions() {
   const day = massDay();
@@ -114,6 +117,16 @@ function renderSuggestions() {
         <button type="button" class="btn pick" data-pick="${esc(song.id)}" data-for="${esc(part)}"
           aria-label="${on ? 'Togli' : 'Aggiungi'} ${esc(song.title)}">${on ? '✓ Scelto' : '＋ Scegli'}</button></div>`;
   };
+  searchRows = (part) => {
+    const query = fold(searches.get(part) ?? '');
+    if (!query) return '';
+    const found = all.map((song) => [score(song, query), song]).filter(([n]) => n > 0)
+      .sort((a, b) => b[0] - a[0] || a[1].title.localeCompare(b[1].title));
+    return (found.slice(0, 20).map(([, song]) => choice(song, part)).join('')
+      || '<p class="muted">Nessun canto trovato.</p>')
+      + (found.length > 20 ? `<p class="muted">Altri ${found.length - 20}: scrivi qualche parola in più.</p>` : '')
+      + '<p class="muted other-head">Proposte</p>';
+  };
   const shown = partsFor(day).filter((p) => !onlyPart || p.part === onlyPart);
   document.querySelector('#suggest-list').innerHTML = shown.map(({ part, label }) => {
     const found = rank(songs, { ...options, part });
@@ -124,6 +137,10 @@ function renderSuggestions() {
     return `<h4 class="part-head${picked.length ? ' done' : ''}" data-part="${esc(part)}">
         <span>${esc(label)}</span><small>${picked.length ? '✓ scelto' : 'da scegliere'}</small></h4>
       ${picked.map((song) => choice(song, part)).join('')}
+      <input type="search" class="part-search" data-search="${esc(part)}"
+        value="${esc(searches.get(part) ?? '')}" placeholder="🔍 Cerca in tutti i canti…"
+        aria-label="Cerca in tutti i canti per ${esc(label)}">
+      <div class="part-results">${searchRows(part)}</div>
       ${picked.length && others.length ? '<p class="muted other-head">Altre proposte</p>' : ''}
       ${others.slice(0, max).map(({ song, why }) => choice(song, part, why)).join('')
         || (picked.length ? '' : '<p class="muted">Nessun canto adatto nei libri scelti.</p>')}
@@ -132,7 +149,7 @@ function renderSuggestions() {
   }).join('') + (onlyPart ? '<button type="button" class="btn" data-all-parts>Vedi tutte le parti</button>' : '');
 }
 function openSuggestions(part) {
-  shownMore.clear();
+  shownMore.clear(); searches.clear();
   onlyPart = part ?? null;
   renderSuggestions();
   suggestDialog.showModal();
@@ -146,11 +163,19 @@ export function avviaMessa() {
       onlyPart = null; renderSuggestions(); suggestDialog.scrollTop = 0; return;
     }
     if (!pick && !more) return;
-    if (pick) toggleInScaletta(pick.dataset.pick, pick.dataset.for);
+    if (pick) { toggleInScaletta(pick.dataset.pick, pick.dataset.for); searches.delete(pick.dataset.for); }
     else shownMore.add(more.dataset.more);
     const top = suggestDialog.scrollTop;
     renderSuggestions();
     suggestDialog.scrollTop = top;
+  });
+  // Si ridisegnano solo i risultati, così la tastiera resta aperta.
+  suggestDialog.addEventListener('input', (e) => {
+    const input = e.target.closest('[data-search]');
+    if (!input) return;
+    searches.set(input.dataset.search, input.value);
+    input.nextElementSibling.innerHTML = searchRows(input.dataset.search);
+    input.scrollIntoView({ block: 'start' });
   });
   document.querySelector('#suggest-date').addEventListener('change', (e) => {
     massDate = e.target.value || null; shownMore.clear(); renderSuggestions();

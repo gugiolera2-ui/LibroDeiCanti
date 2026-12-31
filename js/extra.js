@@ -130,3 +130,28 @@ function showStorageWarning() {
   bar.append(text, close);
   (document.querySelector('dialog[open]') ?? document.body).append(bar);
 }
+
+// Ricerca nei canti, uguale in «Tutti i canti» e nei canti per la Messa.
+const norm = (t) => t.toLowerCase().normalize('NFD')
+  .replace(/[\u0300-\u036f]/g, '').replace(/['’]/g, ' ');
+// Accordi e punteggiatura via: «terr[Sol]a, silenziosa» si trova
+// scrivendo «terra silenziosa».
+export const fold = (t) => norm(t.replace(/\[[^\]]*\]/g, '')).replace(/j/g, 'i')
+  .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+/** Quanto il canto risponde alla ricerca (già passata da fold); 0 = per niente. */
+export function score(song, query) {
+  if (!query) return 1;
+  const title = fold(song.title);
+  if (title.includes(query)) return 3;
+  if (query.split(/\s+/).every((w) => title.includes(w))) return 2;
+  const body = fold(song.body);
+  if (body.includes(query)) return 1;
+  // Ricordo impreciso: tutte le parole, anche non di fila.
+  const words = query.split(' ').filter((w) => w.length > 2);
+  const all = new Set(body.split(' '));
+  if (words.length > 1 && words.every((w) => all.has(w))) return .5;
+  // Refusi: «aleluia», «eucarestia». Sempre in coda ai risultati esatti.
+  if (query.length < 4) return 0;
+  if (almost(query, new Set(title.split(' ')))) return .4;
+  return almost(query, all) ? .3 : 0;
+}

@@ -542,3 +542,5 @@ dialog#settings { height: 92dvh; padding-top: 0; }
 
 /* Chiesa e chitarra più grandi: la riga della licenza resta sotto il bordo. */
 .moment-title .moment-icon { font-size: 1.75em; line-height: 1.15; vertical-align: middle; }
+
+#suggest-list .part-search { margin: 2px 0 10px; scroll-margin-top: 8px; }
