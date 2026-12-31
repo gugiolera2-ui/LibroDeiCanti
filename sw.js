@@ -1,5 +1,5 @@
 // Service worker Libro dei Canti: precache completo, offline vero.
-const APP_VERSION = '1.45.1';
+const APP_VERSION = '1.45.2';
 const CACHE_NAME = `libro-canti-${APP_VERSION}`;
 const ASSETS = ['./', './index.html', './css/style.css', './js/app.js','./js/condivise.js','./js/stato.js','./js/aspetto.js','./js/editor.js','./js/salvataggi.js','./js/libri.js','./js/elenchi.js','./js/messa.js','./js/testo.js','./js/canto.js','./js/navigazione.js','./js/banca.js',
   './js/chords.js', './js/backup.js', './js/sync.js', './js/drive.js', './js/songs.js', './js/extra.js', './js/liturgia.js', './js/diagrammi.js', './js/print.js', './manifest.json', './icons/icon.svg'];
