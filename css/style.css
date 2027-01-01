@@ -549,3 +549,8 @@ dialog#settings { height: 92dvh; padding-top: 0; }
 .song-tools { gap: 5px; }
 .song-tools .btn { flex: 1 1 0; min-width: 0 !important; max-width: 64px; min-height: 42px;
   padding: 6px 2px; display: flex; align-items: center; justify-content: center; white-space: nowrap; }
+
+/* Attesa prima dello scorrimento: riga sopra i comandi. */
+#scroll-bar { flex-wrap: wrap; justify-content: flex-end; max-width: calc(100vw - 16px); }
+#scroll-bar .wait-row { display: flex; flex-basis: 100%; align-items: center; justify-content: space-between; gap: 6px; }
+#scroll-bar .wait-row[hidden] { display: none; }

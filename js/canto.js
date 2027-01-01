@@ -49,7 +49,6 @@ export function renderSong(song) {
          href="https://www.youtube.com/results?search_query=${esc(encodeURIComponent(`${song.title} canto`))}" aria-label="Ascolta" title="Ascolta">🎧</a>
       <button type="button" class="btn" id="font-minus" title="Testo più piccolo" aria-label="Testo più piccolo">A−</button>
       <button type="button" class="btn" id="font-plus" title="Testo più grande" aria-label="Testo più grande">A+</button>
-      <button type="button" class="btn" id="fav-song" title="Preferito" aria-label="Preferito">${S.favorites.has(song.id) ? '⭐' : '☆'}</button>
     </div>
     <div class="pager" id="pager">
       <div class="song-body paged" id="song-body" style="--fs:${state.fontScale};--lh:${state.leading}">
@@ -78,6 +77,7 @@ export function renderSong(song) {
       <button type="button" class="btn btn-mini" id="fit-page" title="Adatta a una pagina" aria-label="Adatta a una pagina">⛶</button>
       <button type="button" class="btn btn-mini" id="more" title="Altri comandi" aria-label="Altri comandi"
               aria-expanded="${state.more === song.id}">⋯</button>
+      <button type="button" class="btn btn-mini" id="fav-song" title="Preferito" aria-label="Preferito">${S.favorites.has(song.id) ? '⭐' : '☆'}</button>
       <button type="button" class="btn" id="back" title="Home" aria-label="Home, indice dei canti">🏠</button>
     </div>
     <div class="more-menu no-print" id="more-menu"${state.more === song.id ? '' : ' hidden'}>
@@ -173,22 +173,28 @@ function startScroll() {
   pager.scrollTop = 0;
   const bar = document.createElement('div');
   bar.id = 'scroll-bar';
-  bar.innerHTML = `<button type="button" class="btn" data-s="-1" aria-label="Più lento">🐢</button>
+  bar.innerHTML = `<div class="wait-row"><button type="button" class="btn" data-w="-5" aria-label="Attesa più corta">−5</button>
+      <b></b><button type="button" class="btn" data-w="5" aria-label="Attesa più lunga">+5</button></div>
+    <button type="button" class="btn" data-s="-1" aria-label="Più lento">🐢</button>
     <span></span><button type="button" class="btn" data-s="1" aria-label="Più veloce">🐇</button>
     <button type="button" class="btn" data-pause aria-label="Pausa">⏸</button>
     <button type="button" class="btn" data-s="0" aria-label="Stop">⏹</button>`;
   const label = bar.querySelector('span');
-  // Prima il foglio sta fermo il tempo di cantare mezza schermata, poi
-  // prende velocità piano: così le prime righe non scappano via.
-  let waited = 0; let moving = 0; // waited: da 0 a 1; moving: ms di scorrimento
-  // ms in più per l'introduzione: 2,5 s per accordo scritto (da 4 a 30 s),
-  // 8 s se il canto non ne riporta una.
+  const waitRow = bar.querySelector('.wait-row');
+  // Prima il foglio sta fermo: il tempo dell'introduzione (1,5 s per accordo
+  // scritto, da 3 a 12 s; 4 s se non c'è) più quello di cantare un quarto di
+  // schermata. Con −5/+5 si corregge, e il canto se lo ricorda.
+  const waits = JSON.parse(localStorage.getItem('canti_waits') ?? '{}');
   const chords = introChords(allSongs().find((x) => x.id === id)?.body ?? '');
-  let intro = chords ? Math.min(30000, Math.max(4000, chords * 2500)) : 8000;
+  const intro = chords ? Math.min(12, Math.max(3, chords * 1.5)) : 4;
+  let wait = waits[id] ?? Math.min(25, Math.round(intro + pager.clientHeight / 4 / (speed * 5))); // secondi
+  let waited = 0; let moving = 0; // waited: ms già attesi; moving: ms di scorrimento
   const show = () => {
-    const left = Math.ceil(intro / 1000 + (1 - waited) * pager.clientHeight / 2 / (speed * 5));
-    const text = waited < 1 ? `⏳${left} · ${speed}` : String(speed);
-    if (label.textContent !== text) label.textContent = text;
+    const left = Math.max(0, Math.ceil(wait - waited / 1000));
+    const text = `⏳ ${left}s`;
+    waitRow.hidden = left === 0;
+    if (waitRow.children[1].textContent !== text) waitRow.children[1].textContent = text;
+    if (label.textContent !== String(speed)) label.textContent = String(speed);
   };
   show();
   bar.addEventListener('click', (e) => {
@@ -200,6 +206,14 @@ function startScroll() {
       // Alla ripresa si riparte piano, come all'inizio.
       if (!S.scroller.paused) moving = 0;
       return;
+    }
+    const w = e.target.closest('[data-w]');
+    if (w) {
+      // Si corregge quello che resta, e si salva la durata totale.
+      const left = Math.max(0, wait - waited / 1000 + Number(w.dataset.w));
+      wait = Math.round(waited / 1000 + left);
+      localStorage.setItem('canti_waits', JSON.stringify({ ...waits, [id]: wait }));
+      show(); return;
     }
     const b = e.target.closest('[data-s]');
     if (!b) return;
@@ -215,12 +229,10 @@ function startScroll() {
   const step = (now) => {
     if (!S.scroller) return;
     // Se sposti il foglio col dito, si riparte da dove l'hai lasciato.
-    if (Math.abs(pager.scrollTop - expected) > 3) { pos = pager.scrollTop; waited = 1; intro = 0; }
+    if (Math.abs(pager.scrollTop - expected) > 3) { pos = pager.scrollTop; waited = wait * 1000; }
     const ms = last === null || S.scroller.paused ? 0 : Math.min(now - last, 100);
-    if (intro > 0) {
-      intro = Math.max(0, intro - ms);
-    } else if (waited < 1) {
-      waited = Math.min(1, waited + ms / (1000 * pager.clientHeight / 2 / (speed * 5)));
+    if (waited < wait * 1000) {
+      waited += ms;
     } else {
       // In 10 secondi si passa da un quinto alla velocità scelta.
       moving += ms;
