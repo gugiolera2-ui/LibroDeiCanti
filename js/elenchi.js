@@ -1,6 +1,6 @@
 // Home ed elenco dei canti.
 import { isMinorKey, keyName, keyPc } from './chords.js';
-import { fold, score, inTempo, itDate, TEMPI } from './extra.js';
+import { fold, norm, score, inTempo, itDate, TEMPI } from './extra.js';
 import { S } from './condivise.js';
 import { view, allSongs, state, esc } from './stato.js';
 import { LITURGICAL_ORDER, cats, hiddenBooks, shownSongs } from './libri.js';

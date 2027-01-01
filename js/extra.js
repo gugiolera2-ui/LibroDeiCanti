@@ -132,7 +132,7 @@ function showStorageWarning() {
 }
 
 // Ricerca nei canti, uguale in «Tutti i canti» e nei canti per la Messa.
-const norm = (t) => t.toLowerCase().normalize('NFD')
+export const norm = (t) => t.toLowerCase().normalize('NFD')
   .replace(/[\u0300-\u036f]/g, '').replace(/['’]/g, ' ');
 // Accordi e punteggiatura via: «terr[Sol]a, silenziosa» si trova
 // scrivendo «terra silenziosa».
