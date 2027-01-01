@@ -43,10 +43,13 @@ export function renderSong(song) {
   view.innerHTML = `
     <div class="song-tools no-print">
       <button type="button" class="btn" id="scroll-toggle" aria-label="Scorri" title="Scorri">▶</button>
-      <button type="button" class="btn" id="rit-setup">🔁 Rit.${rit ? ` ×${ritTimes(rit.after)}` : ''}</button>
-      <button type="button" class="btn" id="chords-toggle">${state.hideChords ? '🎸 Accordi' : '🙈 Solo testo'}</button>
+      <button type="button" class="btn" id="rit-setup" aria-label="Ritornello" title="Ritornello">🔁${rit ? ` ×${ritTimes(rit.after)}` : ''}</button>
+      <button type="button" class="btn" id="chords-toggle" aria-label="${state.hideChords ? 'Mostra gli accordi' : 'Solo testo'}">${state.hideChords ? '🎸' : '🙈'}</button>
       <a class="btn" id="listen" target="_blank" rel="noopener"
          href="https://www.youtube.com/results?search_query=${esc(encodeURIComponent(`${song.title} canto`))}" aria-label="Ascolta" title="Ascolta">🎧</a>
+      <button type="button" class="btn" id="font-minus" title="Testo più piccolo" aria-label="Testo più piccolo">A−</button>
+      <button type="button" class="btn" id="font-plus" title="Testo più grande" aria-label="Testo più grande">A+</button>
+      <button type="button" class="btn" id="fav-song" title="Preferito" aria-label="Preferito">${S.favorites.has(song.id) ? '⭐' : '☆'}</button>
     </div>
     <div class="pager" id="pager">
       <div class="song-body paged" id="song-body" style="--fs:${state.fontScale};--lh:${state.leading}">
@@ -69,7 +72,6 @@ export function renderSong(song) {
       <button type="button" class="btn btn-mini" id="up" aria-label="Alza tonalità">+</button>
       <span id="page-label">1</span>
       <div class="page-track"><div id="page-fill"></div></div>
-      <button type="button" class="btn btn-mini" id="fav-song" title="Preferito">${S.favorites.has(song.id) ? '⭐' : '☆'}</button>
       <button type="button" class="btn btn-mini${S.scaletta.includes(song.id) ? ' active' : ''}" id="scaletta-song" title="Scaletta della celebrazione">📋</button>
       ${nextInScaletta(song.id)
         ? '<button type="button" class="btn btn-mini" id="scaletta-next" title="Canto successivo in scaletta">⏭</button>' : ''}
@@ -79,9 +81,6 @@ export function renderSong(song) {
       <button type="button" class="btn" id="back" title="Home" aria-label="Home, indice dei canti">🏠</button>
     </div>
     <div class="more-menu no-print" id="more-menu"${state.more === song.id ? '' : ' hidden'}>
-      <div class="more-row"><span>Testo</span>
-        <button type="button" class="btn" id="font-minus" title="Testo più piccolo">A−</button>
-        <button type="button" class="btn" id="font-plus" title="Testo più grande">A+</button></div>
       <div class="more-row"><span>Interlinea</span>
         <button type="button" class="btn" id="lh-minus" aria-label="Righe più vicine">−</button>
         <button type="button" class="btn" id="lh-plus" aria-label="Righe più distanti">+</button></div>
@@ -126,10 +125,15 @@ export function renderSong(song) {
     render();
   });
   on('#fit-page', () => fitToPage());
-  on('#font-minus', () => { state.fontScale = Math.max(.6, state.fontScale - .1);
-    localStorage.setItem('canti_font', state.fontScale); render(); });
-  on('#font-plus', () => { state.fontScale = Math.min(2.2, state.fontScale + .1);
-    localStorage.setItem('canti_font', state.fontScale); render(); });
+  // Senza ridisegnare la pagina, così lo scorrimento non si interrompe.
+  const resize = (delta) => {
+    state.fontScale = Math.round(Math.min(2.2, Math.max(.6, state.fontScale + delta)) * 100) / 100;
+    localStorage.setItem('canti_font', state.fontScale);
+    view.querySelector('#song-body').style.setProperty('--fs', state.fontScale);
+    setupPager();
+  };
+  on('#font-minus', () => resize(-.1));
+  on('#font-plus', () => resize(.1));
   on('#scaletta-song', () => {
     toggleInScaletta(song.id); render();
   });
@@ -171,7 +175,8 @@ function startScroll() {
   bar.id = 'scroll-bar';
   bar.innerHTML = `<button type="button" class="btn" data-s="-1" aria-label="Più lento">🐢</button>
     <span></span><button type="button" class="btn" data-s="1" aria-label="Più veloce">🐇</button>
-    <button type="button" class="btn" data-s="0">⏹ Stop</button>`;
+    <button type="button" class="btn" data-pause aria-label="Pausa">⏸</button>
+    <button type="button" class="btn" data-s="0" aria-label="Stop">⏹</button>`;
   const label = bar.querySelector('span');
   // Prima il foglio sta fermo il tempo di cantare mezza schermata, poi
   // prende velocità piano: così le prime righe non scappano via.
@@ -187,6 +192,15 @@ function startScroll() {
   };
   show();
   bar.addEventListener('click', (e) => {
+    const pause = e.target.closest('[data-pause]');
+    if (pause && S.scroller) {
+      S.scroller.paused = !S.scroller.paused;
+      pause.textContent = S.scroller.paused ? '▶' : '⏸';
+      pause.setAttribute('aria-label', S.scroller.paused ? 'Riprendi' : 'Pausa');
+      // Alla ripresa si riparte piano, come all'inizio.
+      if (!S.scroller.paused) moving = 0;
+      return;
+    }
     const b = e.target.closest('[data-s]');
     if (!b) return;
     if (b.dataset.s === '0') { stopScroll(); return; }
@@ -202,7 +216,7 @@ function startScroll() {
     if (!S.scroller) return;
     // Se sposti il foglio col dito, si riparte da dove l'hai lasciato.
     if (Math.abs(pager.scrollTop - expected) > 3) { pos = pager.scrollTop; waited = 1; intro = 0; }
-    const ms = last === null ? 0 : Math.min(now - last, 100);
+    const ms = last === null || S.scroller.paused ? 0 : Math.min(now - last, 100);
     if (intro > 0) {
       intro = Math.max(0, intro - ms);
     } else if (waited < 1) {

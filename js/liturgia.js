@@ -105,7 +105,7 @@ export function nextCelebration(todayIso) {
 }
 
 export const PARTS = ['Ingresso', 'Atto penitenziale', 'Gloria', 'Acclamazione al Vangelo',
-  'Offertorio', 'Santo', 'Scambio della pace', 'Agnello di Dio', 'Comunione', 'Finale'];
+  'Offertorio', 'Santo', 'Mistero della fede', 'Scambio della pace', 'Agnello di Dio', 'Comunione', 'Finale'];
 export function partsFor(day) {
   const lent = day.season === 'Quaresima';
   const noGloria = (lent || day.season === 'Avvento') && !day.feast;

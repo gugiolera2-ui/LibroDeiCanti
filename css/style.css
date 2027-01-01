@@ -544,3 +544,8 @@ dialog#settings { height: 92dvh; padding-top: 0; }
 .moment-title .moment-icon { font-size: 1.75em; line-height: 1.15; vertical-align: middle; }
 
 #suggest-list .part-search { margin: 2px 0 10px; scroll-margin-top: 8px; }
+
+/* Barra in alto del canto: sette tasti a icona, la stella a destra. */
+.song-tools { gap: 5px; }
+.song-tools .btn { flex: 1 1 0; min-width: 0 !important; max-width: 64px; min-height: 42px;
+  padding: 6px 2px; display: flex; align-items: center; justify-content: center; white-space: nowrap; }
